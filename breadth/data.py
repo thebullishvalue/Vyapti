@@ -19,6 +19,9 @@ class MarketData:
     benchmark: pd.Series | None = None        # index level
     benchmark_ticker: str | None = None
     missing: list[str] = field(default_factory=list)  # requested tickers with no data
+    returns: pd.DataFrame | None = None       # session returns as the exchange recorded them (bhavcopy universes)
+    price: pd.DataFrame | None = None         # actual closing prices, when ``close`` is a return-chained level
+    set_aside: int = 0                        # corporate-action / listing days excluded from counts and returns
 
 
 def normalize_index(df):
@@ -109,3 +112,19 @@ def download_market_data(
         raise RuntimeError("No constituent price data returned from Yahoo Finance")
     return MarketData(close=close, benchmark=bench, benchmark_ticker=benchmark if bench is not None else None,
                       missing=[t for t in tickers if t not in close.columns])
+
+
+def fetch_benchmark(ticker: str | None, start_date: datetime.date, end_date: datetime.date) -> pd.Series | None:
+    """One index level from Yahoo, with the same warm-up as the universe (None if unavailable)."""
+    if not ticker:
+        return None
+    try:
+        raw = _yf_download([ticker], start=start_date - datetime.timedelta(days=WARMUP_CALENDAR_DAYS),
+                           end=end_date + datetime.timedelta(days=1))
+        close = extract_field(raw, "Close", [ticker])
+    except Exception:
+        return None
+    if close is None or ticker not in close.columns:
+        return None
+    s = normalize_index(close[ticker]).dropna()
+    return s if len(s) else None

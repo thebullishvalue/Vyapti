@@ -102,7 +102,7 @@ def build_read(a) -> dict:
          "detail": f"Relative A/D Ratio {rel:+.3f} · 3-session average {rel3:+.3f}"},
         {"title": "Latest session", "value": position(p["AD_Ratio"]), "tone": _tone(adr - 1.0, 0.05),
          "label": f"A/D {adr:.2f}",
-         "detail": f"{int(last['Advances'])} advanced · {int(last['Declines'])} declined"},
+         "detail": f"{int(last['Advances']):,} advanced · {int(last['Declines']):,} declined"},
         {"title": "Breadth trend", "value": position(trend_gap), "tone": _tone(tg),
          "label": str(last["Breadth_Trend"]).title(),
          "detail": (f"A/D line {tg:+,.0f} against its 50-session average" if np.isfinite(tg)

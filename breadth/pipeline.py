@@ -7,9 +7,9 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+from . import bhavcopy, narrative, study
 from . import indicators as ind
-from . import narrative, study
-from .data import MarketData, download_market_data
+from .data import WARMUP_CALENDAR_DAYS, MarketData, download_market_data, fetch_benchmark
 from .universe import COMMODITIES, CURRENCY, Universe, resolve_universe
 
 
@@ -64,7 +64,7 @@ def _reference(universe: Universe, data: MarketData, panel: pd.DataFrame) -> tup
     if b is not None and len(b.dropna()):
         s = b.reindex(panel.index.union(b.index)).ffill().reindex(panel.index)
         if s.notna().mean() > 0.9:
-            return s, universe.name, True
+            return s, universe.benchmark_name or universe.name, True
     if universe.kind == COMMODITIES:
         name = "the equal-weighted commodity basket"
     elif universe.kind == CURRENCY:
@@ -82,7 +82,7 @@ def build_analysis(universe: Universe, data: MarketData, start_date, end_date, p
     """
     say = progress or (lambda pct, key: None)
     say(70, "computing the oscillators")
-    panel = ind.compute_panel(data.close)
+    panel = ind.compute_panel(data.close, returns=data.returns)
     if panel.empty:
         return None
     ready = panel["AD_Line_MA50"].first_valid_index()
@@ -99,7 +99,7 @@ def build_analysis(universe: Universe, data: MarketData, start_date, end_date, p
     cev = study.crossing_evidence(hist, price)
     recent = study.recent_crossings(hist)
     say(95, "reading the sectors")
-    sector_osc = ind.sector_oscillators(data.close, universe.sectors)
+    sector_osc = ind.sector_oscillators(data.close, universe.sectors, returns=data.returns)
 
     return Analysis(
         universe=universe, data=data, panel=hist, view=view, price=price, index_name=name, uses_index=uses_index,
@@ -109,13 +109,37 @@ def build_analysis(universe: Universe, data: MarketData, start_date, end_date, p
         watch=narrative.watch(view, cev, zev.loc["ALL"], name),
         oversold_episodes=study.episodes(hist, "OVERSOLD", price),
         sector_osc=sector_osc, sectors=ind.sector_snapshot(sector_osc, view.index[-1]),
-        stocks=ind.stock_snapshot(data.close, view.index[-1], universe.names, universe.sectors),
+        stocks=ind.stock_snapshot(data.close, view.index[-1], universe.names, universe.sectors, prices=data.price,
+                                  symbols=universe.symbols),
     )
+
+
+def load_data(universe: Universe, start_date, end_date, progress=None) -> MarketData:
+    """Prices for ``universe`` from ``start_date`` (less the warm-up) to ``end_date``.
+
+    A bhavcopy universe reads NSE's archive (``progress(done, total, fetched)`` follows it) and
+    fills in ``universe.tickers``, ``symbols`` and ``names`` from what the sessions contained.
+    Every other universe downloads its listed tickers from Yahoo.
+    """
+    if universe.loader != "nse_bhavcopy":
+        return download_market_data(universe.tickers, start_date, end_date, benchmark=universe.benchmark,
+                                    invert=universe.invert)
+    from_day = start_date - datetime.timedelta(days=WARMUP_CALENDAR_DAYS)
+    days = bhavcopy.load_archive(from_day, end_date, progress=progress)
+    m = bhavcopy.to_matrices(days)
+    if m.index.empty:
+        raise RuntimeError("NSE's bhavcopy archive returned no sessions for this period")
+    names = bhavcopy.equity_names()
+    universe.tickers = list(m.index.columns)
+    universe.symbols = m.symbols
+    universe.names = {i: names.get(i, "") for i in universe.tickers}
+    bench = fetch_benchmark(universe.benchmark, start_date, end_date)
+    return MarketData(close=m.index, returns=m.returns, price=m.price, benchmark=bench,
+                      benchmark_ticker=universe.benchmark if bench is not None else None, set_aside=m.set_aside)
 
 
 def run(kind: str, index: str | None, start_date, end_date, years: int = 5) -> Analysis | None:
     """Fetch everything and analyse. Convenience entry point for scripts/CLI."""
     universe = resolve_universe(kind, index)
-    data = download_market_data(universe.tickers, history_start(start_date, end_date, years), end_date,
-                                benchmark=universe.benchmark, invert=universe.invert)
+    data = load_data(universe, history_start(start_date, end_date, years), end_date)
     return build_analysis(universe, data, start_date, end_date)

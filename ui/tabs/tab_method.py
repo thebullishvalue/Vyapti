@@ -12,6 +12,7 @@ import html as html_mod
 
 import streamlit as st
 
+from breadth.bhavcopy import ACTION_MOVE
 from breadth.indicators import (
     DIRECTION_BAND,
     FIB_PERIODS,
@@ -63,7 +64,11 @@ COUNTING = (
     ("Who counts", "Only constituents that traded that session"),
     ("Gaps", f"The previous close is carried across gaps of up to {MAX_GAP} sessions"),
     ("Thin sessions", f"Dropped when fewer than max({MIN_ASSETS_PER_DAY}, {MIN_COVERAGE:.0%} of the "
-                      f"universe) traded"),
+                      f"constituents listed that day) traded"),
+    ("Whole market", f"NSE ALL is read from NSE's daily bhavcopies: main-board equities (series EQ and BE), "
+                     f"no ETFs or rights entitlements. Each company's close is counted against the exchange's "
+                     f"own previous close, and a move beyond {ACTION_MOVE:.0%} is set aside as a split, bonus or "
+                     f"listing day"),
 )
 
 OSCILLATORS = (
@@ -99,7 +104,9 @@ RECORD = (
                        f"large ({BIG_EDGE_PTS} pts / {BIG_HIT_PTS:.0f} pts)"),
     ("Mixed", "The average move and the hit rate lean opposite ways"),
     ("No look-ahead", "Every figure uses only information available on its own date"),
-    ("Survivorship", "History uses today's constituents; names that left the index are missing"),
+    ("Survivorship", "An index's history uses its current constituents, so names that left it are missing. "
+                     "NSE ALL is point-in-time: every session counts the companies listed that day, delisted "
+                     "ones included"),
 )
 
 

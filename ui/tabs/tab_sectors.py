@@ -73,6 +73,12 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
     )
     render_kpi_strip(sector_cards(sec), max_cols=4, key="sector-zones")
 
+    if a.universe.point_in_time:
+        classified = sum(1 for c in a.data.close.columns if a.universe.sectors.get(c))
+        render_note(f"Industries come from NIFTY Total Market, the broadest NSE index that publishes one: "
+                    f"{classified:,} of the {a.data.close.shape[1]:,} companies in this history have one. The rest "
+                    f"count in the market's breadth but in no sector.")
+
     # ── 2 · ANCHOR ────────────────────────────────────────────────────────
     render_section_header(
         "Sector Breadth, Week by Week",

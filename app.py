@@ -22,7 +22,8 @@ import streamlit as st
 from breadth import build_analysis, history_start
 from breadth import indicators as ind
 from breadth import universe as uv
-from breadth.data import download_market_data
+from breadth.data import WARMUP_CALENDAR_DAYS, download_market_data
+from breadth.pipeline import load_data
 from breadth.study import CROSSING_TEXT
 from config import (
     COMPANY,
@@ -108,13 +109,21 @@ def _record_line(a) -> str:
     return f"{words} after {a.zone.lower()}" + (f" · {int(eps)} episodes" if eps is not None else "")
 
 
+def universe_line(a) -> str:
+    """The universe as the run log and the Data page state it."""
+    u = a.universe
+    if u.point_in_time:
+        return (f"{u.name} · {int(a.last['Total']):,} {u.unit.lower()} traded on {fmt.when(a.asof)} · "
+                f"{a.data.close.shape[1]:,} listed over the history")
+    return f"{u.name} · {a.data.close.shape[1]} of {len(u.tickers)} {u.unit.lower()} priced"
+
+
 def _result_card(a) -> dict:
     """What the run produced, for the run log's closing card."""
-    counted = a.data.close.shape[1]
     last = a.last
     card = {
         "As of": fmt.when(a.asof),
-        "Universe": f"{a.universe.name} · {counted} of {len(a.universe.tickers)} {a.universe.unit.lower()} priced",
+        "Universe": universe_line(a),
         "History": f"{len(a.panel):,} sessions · {a.years:.1f} years",
         "Zone": f"{a.zone.title()} · Relative Breadth {last['Relative_Breadth']:.3f}",
         "Direction": str(last.get("Direction", "—")).title(),
@@ -141,13 +150,25 @@ def _run(params: dict, slot) -> object | None:
     console.main_header("Request", {"Market": params["kind"], "Index": params["index"],
                                     "As of": f"{params['asof']:%Y-%m-%d}", "Record": f"{params['years']} years"})
     try:
-        _step(slot, 4, "Resolving Constituents", f"{params['index']} · NSE · Wikipedia")
+        archive = params["kind"] == uv.INDIA_MARKET
+        _step(slot, 4, "Resolving Constituents",
+              "NSE main board · NIFTY Total Market industries" if archive else f"{params['index']} · NSE · Wikipedia")
         universe = load_universe(params["kind"], params["index"])
         start = history_start(params["asof"], params["asof"], params["years"])
-        _step(slot, 25, "Downloading Prices",
-              f"{len(universe.tickers)} {universe.unit.lower()} · Yahoo Finance · since {start:%b %Y}")
-        data = load_market_data(tuple(universe.tickers), start, params["asof"], universe.benchmark,
-                                tuple(universe.invert))
+        if universe.loader == "nse_bhavcopy":
+            _step(slot, 25, "Reading the NSE Archive",
+                  f"daily bhavcopies · since {start - dt.timedelta(days=WARMUP_CALENDAR_DAYS):%b %Y} · "
+                  f"stored sessions read from disk")
+            data = load_data(universe, start, params["asof"], progress=lambda done, total, fetched: progress_bar(
+                slot, 25 + int(44 * done / max(total, 1)), "Reading the NSE Archive",
+                f"{done:,} of {total:,} sessions · {fetched:,} downloaded from NSE"))
+            console.item("Archive", f"{data.close.shape[0]:,} sessions · {data.close.shape[1]:,} companies · "
+                                    f"{data.set_aside:,} split, bonus or listing days set aside")
+        else:
+            _step(slot, 25, "Downloading Prices",
+                  f"{len(universe.tickers)} {universe.unit.lower()} · Yahoo Finance · since {start:%b %Y}")
+            data = load_market_data(tuple(universe.tickers), start, params["asof"], universe.benchmark,
+                                    tuple(universe.invert))
         analysis = build_analysis(universe, data, start, params["asof"],
                                   progress=lambda pct, k: _step(slot, pct, *_ENGINE_STEPS[k]))
     except Exception as exc:
@@ -210,7 +231,7 @@ def tape_symbol(name: str) -> str:
 
 def tape_frame(a) -> pd.DataFrame:
     """The tape: the index, then every sector's equal-weighted level — the run's own data."""
-    cols = {a.universe.name if a.uses_index else "EW BASKET": a.price}
+    cols = {a.index_name if a.uses_index else "EW BASKET": a.price}
     for sector, osc in sorted(a.sector_osc.items()):
         cols[tape_symbol(sector)] = 100 * (1 + osc["EW_Return"].fillna(0)).cumprod()
     return pd.DataFrame(cols).loc[:a.asof].tail(2)

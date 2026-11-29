@@ -51,7 +51,7 @@ Colours: **green** = oversold (and positive momentum), **red** = negative moment
   - **Mixed:** the two lean opposite ways, for example rising less often but by more. This is said, not averaged into "normal".
   - **About normal:** anything else.
 - **No look-ahead.** Every figure uses only what was known on the day.
-- **Limits.** History uses today's index members, so names that have since left the index are missing (survivorship bias). Past patterns are evidence, not a guarantee.
+- **Limits.** An index's history uses its current members, so names that have since left the index are missing (survivorship bias). NSE ALL has no such gap: it is point-in-time, each session counting the companies listed that day, delisted ones included. Past patterns are evidence, not a guarantee.
 
 ## Why It Is Built This Way
 
@@ -73,10 +73,13 @@ v2.0 surrounded the oscillators with a composite Health Score, McClellan, TRIN, 
 | US | S&P 500, Dow Jones, NASDAQ 100 from Wikipedia (the Dow has a built-in fallback) | `^GSPC`, `^DJI`, `^NDX` |
 | Commodities | 24 futures in 6 groups | Equal-weighted basket |
 | Currency (vs USD) | 16 currencies, all measured against USD (USD-quoted pairs inverted); crosses excluded | Equal-weighted basket |
+| India Market · **NSE ALL** | Every main-board company, read session by session from NSE's daily bhavcopies (series EQ and BE; no ETFs, rights entitlements or SME boards). Point-in-time: about 2,600 companies trade on a recent session and some 3,000 were listed over five years | NIFTY 500 (`^CRSLDX`): Yahoo carries no whole-market index |
 
-Sector breadth uses NSE industries, GICS/ICB sectors from Wikipedia, or the commodity/currency groups. Only sectors with at least 5 members are shown.
+Sector breadth uses NSE industries, GICS/ICB sectors from Wikipedia, or the commodity/currency groups. Only sectors with at least 5 members are shown. For NSE ALL the industries come from NIFTY Total Market, the broadest NSE index that publishes one: about 750 companies. The rest count in the market's breadth but in no sector.
 
-Caching: constituents 1 hour, prices 5 minutes. Failures are never cached.
+**NSE ALL, in detail.** Each session's file gives every company's close and the exchange's own previous close, so a company is counted against the price NSE recorded before, even after days without a trade. That previous close is not adjusted for splits and bonuses (a 10-for-1 split reads as −90%), so a move beyond 35% is set aside as a split, bonus or listing day: not counted, and not part of any return. That is about one stock-session in 5,000; the Data page states the number. A session's coverage is judged against the companies listed that day, not every company the history has ever held. The archive is read from NSE once and kept in one columnar store (`~/.cache/vyapti/nse_bhavcopy`, about 30 MB for five years); a missing file older than five days is remembered as a holiday, a recent one is asked for again.
+
+Caching: constituents 1 hour, prices 5 minutes; the NSE archive on disk, extended a session at a time. Failures are never cached.
 
 ## Aarambh Spreadsheet Correspondence
 
@@ -105,4 +108,5 @@ Caching: constituents 1 hour, prices 5 minutes. Failures are never cached.
 | `breadth/pipeline.py` | `run()` / `build_analysis()`: everything in one call |
 | `breadth/universe.py` | Universes, constituents, sectors, index tickers |
 | `breadth/data.py` | Yahoo download, live-session append, currency inversion |
-| `tests/` | 74 offline tests (network mocked, synthetic market generator) |
+| `breadth/bhavcopy.py` | NSE's daily bhavcopy archive (both layouts), the disk store, corporate-action handling |
+| `tests/` | 86 offline tests (network mocked, synthetic market generator) |

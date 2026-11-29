@@ -53,17 +53,26 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
         f"What every reading in the app is based on. Constituents: {u.source}.",
         icon="database", accent="cyan",
     )
+    if u.point_in_time:
+        first = {"label": "Traded", "value": f"{int(a.last['Total']):,}",
+                 "subtext": f"on {fmt.when(a.asof)} · {d.close.shape[1]:,} listed over the history",
+                 "color_class": "neutral"}
+    else:
+        first = {"label": "Priced", "value": f"{d.close.shape[1]} of {len(u.tickers)}",
+                 "subtext": f"{u.unit} with price data", "color_class": "warning" if d.missing else "neutral"}
     render_kpi_strip([
-        {"label": "Priced", "value": f"{d.close.shape[1]} of {len(u.tickers)}",
-         "subtext": f"{u.unit} with price data", "color_class": "warning" if d.missing else "neutral"},
+        first,
         {"label": "Sessions", "value": f"{len(a.panel):,}",
          "subtext": f"since {fmt.when(a.panel.index[0])}", "color_class": "neutral"},
         {"label": "Avg coverage", "value": f"{a.panel['Coverage'].mean():.0f}%",
-         "subtext": "share of the universe trading each session", "color_class": "neutral"},
-        {"label": "Index", "value": (d.benchmark_ticker or "EW basket"),
-         "subtext": ("Yahoo Finance index level" if a.uses_index else "equal-weighted constituents"),
+         "subtext": "share of the listed constituents trading each session", "color_class": "neutral"},
+        {"label": "Index", "value": (a.index_name if a.uses_index else "EW basket"),
+         "subtext": (f"Yahoo Finance · {d.benchmark_ticker}" if a.uses_index else "equal-weighted constituents"),
          "color_class": "accent"},
     ], max_cols=4, key="data-coverage")
+    if d.set_aside:
+        render_note(f"{d.set_aside:,} company-sessions moved more than 35% against the exchange's previous close "
+                    f"and are set aside as split, bonus or listing days: not counted, and not in any return.")
     if d.missing:
         render_note(f"No price data for {len(d.missing)} symbol(s): " + ", ".join(d.missing[:40])
                     + (" …" if len(d.missing) > 40 else ""))

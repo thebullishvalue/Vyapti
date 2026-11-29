@@ -123,19 +123,34 @@ def crossings(panel: pd.DataFrame) -> dict[str, pd.Series]:
     }
 
 
-def compute_panel(close: pd.DataFrame) -> pd.DataFrame:
-    """Full-history daily breadth panel (sessions with thin coverage dropped)."""
+def listed(close: pd.DataFrame) -> pd.DataFrame:
+    """True from each asset's first print to its last: the sessions on which it was part of the market.
+
+    Coverage is judged against these, not against every asset that ever existed. A point-in-time
+    universe (delisted companies included) or a list with recent listings would otherwise read
+    its early years as thin, since most of the union had not listed yet or had already gone.
+    """
+    seen = close.notna()
+    return seen.cummax() & seen[::-1].cummax()[::-1]
+
+
+def compute_panel(close: pd.DataFrame, returns: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Full-history daily breadth panel (sessions with thin coverage dropped).
+
+    ``returns``, when given, are the session returns as the exchange recorded them (close over
+    its own previous close); otherwise they are worked out from ``close``.
+    """
     close = normalize_index(close)
-    n_assets = close.shape[1]
-    rets = daily_returns(close)
+    rets = daily_returns(close) if returns is None else normalize_index(returns).reindex_like(close)
     adv, dec, unch = (rets > 0).sum(axis=1), (rets < 0).sum(axis=1), (rets == 0).sum(axis=1)
     total = adv + dec + unch
-    min_total = min(max(MIN_ASSETS_PER_DAY, int(np.ceil(MIN_COVERAGE * n_assets))), n_assets)
-    keep = total >= min_total
+    alive = listed(close).sum(axis=1)
+    min_total = np.minimum(np.maximum(MIN_ASSETS_PER_DAY, np.ceil(MIN_COVERAGE * alive)), alive)
+    keep = (total >= min_total) & (alive > 0)
     keep.iloc[0] = False
 
     p = pd.DataFrame({"Advances": adv, "Declines": dec, "Unchanged": unch, "Total": total,
-                      "Coverage": 100.0 * total / n_assets, "EW_Return": rets.mean(axis=1)})[keep]
+                      "Coverage": 100.0 * total / alive.where(alive > 0), "EW_Return": rets.mean(axis=1)})[keep]
     p.index.name = "Date"
     if p.empty:
         return p
@@ -167,11 +182,15 @@ def window(panel: pd.DataFrame, start, end) -> pd.DataFrame:
 # SECTORS AND STOCKS
 # ══════════════════════════════════════════════════════════════════════════════
 
-def sector_oscillators(close: pd.DataFrame, sectors: dict, min_members: int = MIN_SECTOR_MEMBERS) -> dict:
+def sector_oscillators(close: pd.DataFrame, sectors: dict, min_members: int = MIN_SECTOR_MEMBERS,
+                       returns: pd.DataFrame | None = None) -> dict:
     """Per-sector classified oscillator frames (sectors with fewer members are skipped)."""
     close = normalize_index(close)
-    rets = daily_returns(close)
-    groups = pd.Series({c: sectors.get(c, "Unclassified") for c in close.columns})
+    rets = daily_returns(close) if returns is None else normalize_index(returns).reindex_like(close)
+    # Only assets with a sector: "Unclassified" is the absence of a sector, not one, and in a
+    # whole-market universe it would be most of the market.
+    groups = pd.Series({c: sectors[c] for c in close.columns if sectors.get(c)})
+    alive = listed(close)
     out = {}
     for sector, members in groups.groupby(groups):
         cols = list(members.index)
@@ -179,7 +198,8 @@ def sector_oscillators(close: pd.DataFrame, sectors: dict, min_members: int = MI
             continue
         r = rets[cols]
         adv, dec = (r > 0).sum(axis=1), (r < 0).sum(axis=1)
-        reported = r.notna().sum(axis=1) >= max(2, int(np.ceil(0.5 * len(cols))))
+        n_alive = alive[cols].sum(axis=1)
+        reported = (r.notna().sum(axis=1) >= np.maximum(2, np.ceil(0.5 * n_alive))) & (n_alive > 0)
         adv, dec = adv[reported].iloc[1:], dec[reported].iloc[1:]
         if len(adv) < 30:
             continue
@@ -210,8 +230,14 @@ def sector_snapshot(sector_osc: dict, date) -> pd.DataFrame:
     return df.sort_values(["_o", "Relative_Breadth"]).drop(columns="_o").reset_index(drop=True)
 
 
-def stock_snapshot(close: pd.DataFrame, date, names=None, sectors=None) -> pd.DataFrame:
-    """Per-stock day and 1-month move on ``date``."""
+def stock_snapshot(close: pd.DataFrame, date, names=None, sectors=None, prices: pd.DataFrame | None = None,
+                   symbols: dict | None = None) -> pd.DataFrame:
+    """Per-stock day and 1-month move on ``date``.
+
+    Moves come from ``close`` (which may be a return-chained level); ``prices``, when given, is
+    the actual closing price shown in the Price column, and ``symbols`` maps a column to the
+    symbol a reader knows it by (an ISIN-keyed universe).
+    """
     close = normalize_index(close)
     cols = ["Symbol", "Name", "Sector", "Price", "Day_%", "Month_%"]
     date = pd.Timestamp(date)
@@ -219,16 +245,17 @@ def stock_snapshot(close: pd.DataFrame, date, names=None, sectors=None) -> pd.Da
         return pd.DataFrame(columns=cols)
     pos = close.index.get_loc(date)
     filled = close.ffill(limit=MAX_GAP)
-    price = close.iloc[pos]
-    prev = filled.iloc[pos - 1] if pos > 0 else price * np.nan
-    month = filled.iloc[pos - 21] if pos >= 21 else price * np.nan
-    names, sectors = names or {}, sectors or {}
+    level = close.iloc[pos]
+    prev = filled.iloc[pos - 1] if pos > 0 else level * np.nan
+    month = filled.iloc[pos - 21] if pos >= 21 else level * np.nan
+    shown = level if prices is None else normalize_index(prices).reindex(columns=close.columns).loc[date]
+    names, sectors, symbols = names or {}, sectors or {}, symbols or {}
     snap = pd.DataFrame({
-        "Symbol": [str(c).removesuffix(".NS") for c in close.columns],
+        "Symbol": [symbols.get(c, str(c).removesuffix(".NS")) for c in close.columns],
         "Name": [names.get(c, "") for c in close.columns],
-        "Sector": [sectors.get(c, "Unclassified") for c in close.columns],
-        "Price": price.to_numpy(),
-        "Day_%": ((price / prev - 1) * 100).to_numpy(),
-        "Month_%": ((price / month - 1) * 100).to_numpy(),
+        "Sector": [sectors.get(c) or "Unclassified" for c in close.columns],
+        "Price": shown.where(level.notna()).to_numpy(),
+        "Day_%": ((level / prev - 1) * 100).to_numpy(),
+        "Month_%": ((level / month - 1) * 100).to_numpy(),
     })
     return snap[snap["Price"].notna()].sort_values("Day_%", ascending=False).reset_index(drop=True)

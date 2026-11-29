@@ -6,7 +6,7 @@
 
 Market Breadth · Relative Breadth · Custom Breadth · A/D Line
 
-[![Version](https://img.shields.io/badge/version-3.4.5-2B5FD9)](CHANGELOG.md) [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)](requirements.txt) [![Streamlit](https://img.shields.io/badge/streamlit-1.52.2-FF4B4B)](requirements.txt) [![License](https://img.shields.io/badge/license-proprietary-6B7280)](LICENSE) [![Pragyam Family](https://img.shields.io/badge/pragyam-family-0F1217)](#the-pragyam-family)
+[![Version](https://img.shields.io/badge/version-3.5.0-2B5FD9)](CHANGELOG.md) [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)](requirements.txt) [![Streamlit](https://img.shields.io/badge/streamlit-1.52.2-FF4B4B)](requirements.txt) [![License](https://img.shields.io/badge/license-proprietary-6B7280)](LICENSE) [![Pragyam Family](https://img.shields.io/badge/pragyam-family-0F1217)](#the-pragyam-family)
 
 </div>
 
@@ -25,7 +25,7 @@ Reads an index's breadth cycle with the Aarambh oscillators and answers three qu
 
 The page then says what would change the reading, how far away that is in oscillator units, and what happened the previous times it did.
 
-Built with Streamlit and Plotly. Prices from Yahoo Finance; constituents from NSE and Wikipedia.
+Built with Streamlit and Plotly. Prices from Yahoo Finance and, for the whole NSE main board, from the exchange's own daily files; constituents from NSE and Wikipedia.
 
 ## What It Does
 
@@ -51,7 +51,12 @@ pip install -r requirements.txt
 streamlit run app.py                                  # dashboard
 python cli.py --index "NIFTY 500"                     # the same reading in the terminal
 python cli.py --universe "US Indexes" --index "S&P 500" --years 10 --json --csv sp500.csv
+python cli.py --universe "India Market"                # the whole NSE main board (NSE ALL)
 ```
+
+The first NSE ALL run reads five years of NSE's daily bhavcopies (about three minutes) into a store under
+`~/.cache/vyapti` (set `VYAPTI_CACHE` to move it); every later run reads it back in seconds and adds only
+the sessions since.
 
 Python 3.10+.
 
@@ -73,10 +78,11 @@ config.py           product identity, chart windows, record options
 cli.py              the same reading as text or JSON, optional CSV
 logger_config.py    the family console (shared byte for byte with every member)
 breadth/            the engine, no UI: indicators, study (the record), narrative, pipeline,
-                    universe (constituents, sectors, tickers), data (Yahoo download)
+                    universe (constituents, sectors, tickers), data (Yahoo download),
+                    bhavcopy (NSE's daily archive, for the whole market)
 ui/                 the family's UI layer (theme.css, theme.py, components.py, format.py),
                     verdict.py (the Read card's content), charts.py, tabs/ (one per page)
-tests/              74 offline tests (network mocked, synthetic market generator)
+tests/              86 offline tests (network mocked, synthetic market generator)
 docs/               the guide
 ```
 

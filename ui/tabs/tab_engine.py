@@ -101,7 +101,7 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
         f"50-session average. Green marks the oversold zone and its crossings.",
         icon="activity",
     )
-    label = a.universe.name if a.uses_index else "EW basket"
+    label = a.index_name if a.uses_index else "EW basket"
     fig = charts.engine_stack(view, a.price, label, events(a.panel))
     render_chart_panel(
         fig, key="engine-stack",

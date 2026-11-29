@@ -79,7 +79,7 @@ def episode_table(a) -> pd.DataFrame:
     ep = a.oversold_episodes
     if ep.empty:
         return ep
-    ref = a.universe.name if a.uses_index else "Basket"
+    ref = a.index_name if a.uses_index else "Basket"
     return pd.DataFrame({
         "Began": ep["Start"].dt.date,
         "Ended": [("ongoing" if o else e.date()) for e, o in zip(ep["End"], ep["Ongoing"], strict=True)],
@@ -147,5 +147,9 @@ def render(a) -> None:
             sign_color_cols={c for c in ep.columns if c.endswith("%")},
             col_precision={"Lowest Rel Breadth": 3}, max_height=420,
         )
-    render_note("History uses today's index members, so companies that have since left the index are "
-                "missing. Past patterns are evidence, not a guarantee.")
+    if a.universe.point_in_time:
+        render_note("This history is point-in-time: every session counts the companies listed that day, "
+                    "delisted ones included. Past patterns are evidence, not a guarantee.")
+    else:
+        render_note("History uses today's index members, so companies that have since left the index are "
+                    "missing. Past patterns are evidence, not a guarantee.")

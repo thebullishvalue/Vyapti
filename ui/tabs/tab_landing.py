@@ -120,16 +120,16 @@ def render_landing_page() -> None:
     )
     render_kpi_strip(
         [
-            {"label": "Indian Indexes", "value": str(len(INDIA_INDEX_LIST)),
-             "subtext": "NIFTY broad, mid, small-cap and sector indexes, constituents from the NSE "
-                        "index files"},
+            {"label": "Indian Market", "value": f"{len(INDIA_INDEX_LIST)} + all",
+             "subtext": "NIFTY broad, mid, small-cap and sector indexes, and the whole NSE main board read "
+                        "from the exchange's daily files, delisted companies included"},
             {"label": "US Indexes", "value": str(len(US_INDEX_LIST)),
              "subtext": "S&P 500, Dow Jones and NASDAQ 100, constituents and sectors from Wikipedia"},
             {"label": "Futures & Currencies", "value": f"{len(COMMODITIES_META)} · {len(CURRENCY_META)}",
              "subtext": "Commodity futures in six groups; currencies all measured against the US dollar"},
             {"label": "Record", "value": "3–10y",
-             "subtext": "Daily prices from Yahoo Finance. Each reading uses only what was known on its "
-                        "own date"},
+             "subtext": "Daily prices from Yahoo Finance and NSE. Each reading uses only what was known on "
+                        "its own date"},
         ],
         max_cols=4,
         key="landing-scope",

@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.5.0] — 2026-11-29 — *The whole NSE main board*
+### Added
+- **NSE ALL: every company on NSE's main board.** A new universe, India Market · NSE ALL, read from
+  the exchange's own daily files (the bhavcopy archive) rather than from an index's constituent list.
+  It is point-in-time: each session counts the companies listed and trading that day, delisted ones
+  included, so the record carries no survivorship gap (about 2,600 companies on a recent session,
+  some 3,000 over five years). Advances and declines are each company's close against NSE's own
+  previous close, so the counts are the exchange's: on 27 Nov 2026, 1,509 advances, 1,053 declines,
+  32 unchanged, exactly as the file itself reads. Kept: series EQ and BE with Indian equity ISINs;
+  left out: ETFs (they also trade as EQ), rights entitlements, SME boards and debt.
+- **`breadth/bhavcopy.py`, the archive.** Both of NSE's layouts (UDiFF from July 2024, the legacy file
+  before it) read into one shape; four polite workers with retries; one columnar store on disk, so the
+  first five-year run takes about three minutes and every later one about three seconds, adding only the
+  sessions since. A missing file older than five days is remembered as a holiday; a recent one is
+  asked for again, since NSE publishes in the evening.
+- The run shows the archive as it reads it (sessions read, sessions downloaded), and the run log's card
+  states the universe as traded today and listed over the history.
+### Changed
+- **Coverage is judged against the companies listed that day.** A session was dropped as thin when fewer
+  than half of every company the history had ever held traded; a point-in-time universe (or an index
+  with recent listings) then read its early years as thin, because most of that union had not listed
+  yet. Coverage now counts each company from its first print to its last.
+- **No "Unclassified" sector.** A company without an industry counts in the market's breadth but forms no
+  sector; for NSE ALL it would have been most of the market. The page says how many companies have one.
+- The price series is named for what it is: NSE ALL is judged against NIFTY 500, and the tape, the
+  chart's second axis, the Record's episode columns and the Data page's Index card say so (the card
+  names the index and gives the Yahoo symbol under it).
+- Counts above a thousand carry separators in the Read card and the reading ("1,509 advanced").
+### Notes
+- **Splits and bonuses.** NSE's previous close is not adjusted for them, so a move beyond 35% is set aside as
+  a corporate-action or listing day: not counted, not in any return. About one stock-session in 5,000
+  (695 in five years); the Data page states the number.
+- **Industries cover part of the market.** NIFTY Total Market is the broadest NSE index that publishes one
+  per company: about 750 of the ~3,000. The Sectors page says so.
+- **Hosting.** NSE's archive is reachable from this environment; NSE is known to refuse some cloud
+  servers, so whether a hosted app can reach it is untested. If it cannot, the run says NSE did not serve
+  the files and every other universe is unaffected.
+
+---
+
 ## [3.4.5] — 2026-11-25 — *Text keeps its size on an iPhone*
 ### Fixed
 - **Text keeps its size on an iPhone.** iOS Safari enlarges the text of a block it judges too wide to read

@@ -14,7 +14,15 @@ INDIA = "India Indexes"
 US = "US Indexes"
 COMMODITIES = "Commodities"
 CURRENCY = "Currency (vs USD)"
-UNIVERSE_KINDS = [INDIA, US, COMMODITIES, CURRENCY]
+INDIA_MARKET = "India Market"
+UNIVERSE_KINDS = [INDIA, US, COMMODITIES, CURRENCY, INDIA_MARKET]
+
+#: Every company on NSE's main board, read session by session from the exchange's bhavcopy
+#: archive (breadth/bhavcopy.py): point-in-time, delisted companies included.
+NSE_ALL = "NSE ALL"
+#: Industries for the whole-market universe: NIFTY Total Market is the broadest NSE index that
+#: publishes one per constituent (~750 companies); the rest of the market has no free label.
+TOTAL_MARKET_URL = "https://www.niftyindices.com/IndexConstituent/ind_niftytotalmarket_list.csv"
 
 INDIA_INDEX_LIST = [
     "NIFTY 50", "NIFTY NEXT 50", "NIFTY 100", "NIFTY 200", "NIFTY 500",
@@ -150,10 +158,14 @@ class Universe:
     invert: list[str] = field(default_factory=list)
     source: str = ""
     is_fallback: bool = False
+    loader: str = "yahoo"                     # "yahoo" (per ticker) or "nse_bhavcopy" (the exchange's daily files)
+    point_in_time: bool = False               # each session counts the members of that day, delisted ones included
+    benchmark_name: str | None = None         # what the benchmark is called, when it is not the universe itself
+    symbols: dict[str, str] = field(default_factory=dict)   # column → the symbol a reader knows it by
 
     @property
     def unit(self) -> str:
-        return "Stocks" if self.kind in (INDIA, US) else "Assets"
+        return "Stocks" if self.kind in (INDIA, US, INDIA_MARKET) else "Assets"
 
 
 def index_options(kind: str) -> list[str]:
@@ -161,6 +173,8 @@ def index_options(kind: str) -> list[str]:
         return INDIA_INDEX_LIST
     if kind == US:
         return US_INDEX_LIST
+    if kind == INDIA_MARKET:
+        return [NSE_ALL]
     return [kind]
 
 
@@ -324,6 +338,31 @@ def get_currency_universe() -> Universe:
     )
 
 
+def total_market_industries() -> dict[str, str]:
+    """ISIN → NSE industry for NIFTY Total Market's constituents ({} if NSE's index file is unreachable)."""
+    try:
+        response = requests.get(TOTAL_MARKET_URL, headers=HTTP_HEADERS, timeout=HTTP_TIMEOUT)
+        response.raise_for_status()
+        df = pd.read_csv(io.StringIO(response.text))
+        df.columns = [_clean_header(c) for c in df.columns]
+        return {str(i).strip(): str(ind).strip() for i, ind in zip(df["ISIN Code"], df["Industry"], strict=True)
+                if str(i).strip().startswith("INE")}
+    except Exception:
+        return {}
+
+
+def get_nse_all_universe() -> Universe:
+    """The whole NSE main board. Members are not known until the archive is read, so ``tickers``
+    is filled by the loader (``breadth.pipeline.load_data``)."""
+    industries = total_market_industries()
+    return Universe(
+        kind=INDIA_MARKET, name=NSE_ALL, tickers=[], sectors=industries, benchmark=BENCHMARKS["NIFTY 500"],
+        benchmark_name="NIFTY 500", loader="nse_bhavcopy", point_in_time=True,
+        source="NSE bhavcopy archive · every main-board company, as each session recorded it"
+               + ("" if industries else " · industries unavailable (NSE index file unreachable)"),
+    )
+
+
 def resolve_universe(kind: str, index: str | None = None) -> Universe:
     if kind == INDIA:
         return get_india_universe(index)
@@ -333,4 +372,6 @@ def resolve_universe(kind: str, index: str | None = None) -> Universe:
         return get_commodity_universe()
     if kind == CURRENCY:
         return get_currency_universe()
+    if kind == INDIA_MARKET:
+        return get_nse_all_universe()
     raise ValueError(f"Unknown universe kind: {kind}")
