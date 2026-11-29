@@ -15,7 +15,8 @@ US = "US Indexes"
 COMMODITIES = "Commodities"
 CURRENCY = "Currency (vs USD)"
 INDIA_MARKET = "India Market"
-UNIVERSE_KINDS = [INDIA, US, COMMODITIES, CURRENCY, INDIA_MARKET]
+#: In the rail's order; the first is the default the app opens on.
+UNIVERSE_KINDS = [INDIA_MARKET, INDIA, US, COMMODITIES, CURRENCY]
 
 #: Every company on NSE's main board, read session by session from the exchange's bhavcopy
 #: archive (breadth/bhavcopy.py): point-in-time, delisted companies included.

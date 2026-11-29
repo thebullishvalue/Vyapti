@@ -89,3 +89,17 @@ def test_progress_hook_reports_each_stage_in_order():
     assert a is not None
     assert [k for _, k in seen] == ["computing the oscillators", "measuring the record", "reading the sectors"]
     assert [p for p, _ in seen] == sorted(p for p, _ in seen)
+
+
+def test_india_market_leads_the_universe_list_and_the_cli_default_is_unchanged(monkeypatch):
+    import cli
+    from breadth import universe as uv
+    assert uv.UNIVERSE_KINDS[0] == uv.INDIA_MARKET            # the rail opens on it
+    seen = {}
+    monkeypatch.setattr(cli, "run", lambda kind, index, s, e, y: seen.update(kind=kind, index=index))
+    cli.main([])
+    assert seen == {"kind": uv.INDIA, "index": "NIFTY 500"}  # the CLI's default is unchanged
+    cli.main(["--universe", uv.INDIA_MARKET])
+    assert seen == {"kind": uv.INDIA_MARKET, "index": None}
+    cli.main(["--universe", uv.US, "--index", "DOW JONES"])
+    assert seen == {"kind": uv.US, "index": "DOW JONES"}

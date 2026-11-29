@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.5.1] — 2026-11-29 — *India Market first*
+### Changed
+- **The app opens on India Market (NSE ALL).** It leads the rail's Universe list, so a new session reads the
+  whole NSE main board unless another market is chosen; the rest of the list keeps its order. The CLI is
+  unchanged: it still defaults to India Indexes · NIFTY 500, and now takes `--index` for any universe that
+  offers a choice rather than for whichever two happen to come first in the list.
+
+---
+
 ## [3.5.0] — 2026-11-29 — *The whole NSE main board*
 ### Added
 - **NSE ALL: every company on NSE's main board.** A new universe, India Market · NSE ALL, read from

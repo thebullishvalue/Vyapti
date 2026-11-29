@@ -17,7 +17,7 @@ import pandas as pd
 from breadth import run
 from breadth.narrative import ZONE_LABEL
 from breadth.study import CROSSING_TEXT
-from breadth.universe import UNIVERSE_KINDS
+from breadth.universe import INDIA, UNIVERSE_KINDS, index_options
 
 FIELDS = ["Advances", "Declines", "AD_Ratio", "Custom_Breadth", "Relative_Breadth", "Rel_AD_Ratio", "Zone",
           "Direction", "Momentum", "Breadth_Trend"]
@@ -36,7 +36,7 @@ def _clean(v):
 def main(argv=None) -> int:
     today = datetime.date.today()
     ap = argparse.ArgumentParser(description="Vyāpti — market breadth reading")
-    ap.add_argument("--universe", default=UNIVERSE_KINDS[0], choices=UNIVERSE_KINDS)
+    ap.add_argument("--universe", default=INDIA, choices=UNIVERSE_KINDS)
     ap.add_argument("--index", default="NIFTY 500", help="Index name (ignored for Commodities/Currency)")
     ap.add_argument("--asof", type=datetime.date.fromisoformat, default=today)
     ap.add_argument("--days", type=int, default=182, help="Calendar days of daily figures for --csv")
@@ -45,7 +45,7 @@ def main(argv=None) -> int:
     ap.add_argument("--json", action="store_true", help="Print JSON instead of text")
     args = ap.parse_args(argv)
 
-    index = args.index if args.universe in UNIVERSE_KINDS[:2] else None
+    index = args.index if len(index_options(args.universe)) > 1 else None
     a = run(args.universe, index, args.asof - datetime.timedelta(days=args.days), args.asof, args.years)
     if a is None:
         print("No usable sessions in the selected period.", file=sys.stderr)
