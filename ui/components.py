@@ -1251,7 +1251,7 @@ def render_data_table(
     # construction rather than by two numbers happening to agree.
     _PAD_Y, _LINE_H, _RULE = 6, 17, 1               # body cell
     _HPAD_Y, _HLINE_H = 8, 13                       # header cell
-    _TOP_PAD = 2                                    # .tt-scroll padding-top
+    _TOP_PAD = 0                                    # .tt-scroll padding-top
     row_h = max(row_height, _PAD_Y * 2 + _LINE_H + _RULE)
     header_h = _HPAD_Y * 2 + _HLINE_H + _RULE
     n_rows = len(view)

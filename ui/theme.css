@@ -2951,6 +2951,16 @@ input::placeholder, textarea::placeholder {
     color: var(--ink-quaternary) !important;
 }
 
+/* ── Vyāpti: the rail's Re-run analysis is never under the appearance switch ──────────
+   After a run the rail holds the five pages and Market, Index, Record (Judge against, As of) and Re-run
+   analysis: about 1,105px. The family's appearance switch pins to the rail's foot on desktops 820px and
+   taller, so on a 900px screen it covered Re-run analysis entirely until the rail was scrolled. Vyāpti
+   pins it from 1,120px tall; below that it is the rail's last item, under the button. */
+@media (min-width: 1025px) and (max-height: 1119.98px) {
+    html body [data-testid="stSidebarContent"] [data-testid="stLayoutWrapper"]:has(> .st-key-appearance) { position: static !important; }
+    html body [data-testid="stSidebarContent"] [data-testid="stLayoutWrapper"]:has(> .st-key-appearance)::before { content: none !important; }
+}
+
 /* ─────────────────────────────────────────────────────────────────────────
    FIDELITY — measured defects, fixed at the rule that caused them
    Found by a scan of every page, tab and expander at 1440 / 1024 / 834 /

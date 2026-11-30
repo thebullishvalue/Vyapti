@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.5.2] — 2026-11-30 — *A table's header on its panel*
+### Fixed
+- **A table's header sits on its panel's header band.** The table iframe began with 2px of top padding, a
+  guard from before the panel header drew its own rule; it showed the panel's surface as a white strip
+  between the grey header band and the grey column-header row of every table (plain on a phone: Vyāpti's
+  Daily Breadth). The padding is gone and the iframe's height arithmetic follows it; the band's rule is the one line between them.
+- **Re-run analysis is never under the appearance switch.** After a run the rail stands about 1,105px
+  (five pages, Market, Index, Record and the button), so on a 900px desktop the family's pinned appearance
+  switch covered Re-run analysis until the rail was scrolled. Vyāpti pins the switch from 1,120px tall;
+  below that it is the rail's last item, under the button.
+
+---
+
 ## [3.5.1] — 2026-11-29 — *India Market first*
 ### Changed
 - **The app opens on India Market (NSE ALL).** It leads the rail's Universe list, so a new session reads the
