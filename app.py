@@ -152,18 +152,29 @@ def _run(params: dict, slot) -> object | None:
     try:
         archive = params["kind"] == uv.INDIA_MARKET
         _step(slot, 4, "Resolving Constituents",
-              "NSE main board · NIFTY Total Market industries" if archive else f"{params['index']} · NSE · Wikipedia")
+              "NSE main board · NIFTY Total Market industries" if archive
+              else "30 ETFs · the Samhita portfolio sheet" if params["index"] == uv.ETF_30
+              else f"{params['index']} · NSE · Wikipedia")
         universe = load_universe(params["kind"], params["index"])
         start = history_start(params["asof"], params["asof"], params["years"])
         if universe.loader == "nse_bhavcopy":
             _step(slot, 25, "Reading the NSE Archive",
                   f"daily bhavcopies · since {start - dt.timedelta(days=WARMUP_CALENDAR_DAYS):%b %Y} · "
                   f"stored sessions read from disk")
-            data = load_data(universe, start, params["asof"], progress=lambda done, total, fetched: progress_bar(
-                slot, 25 + int(44 * done / max(total, 1)), "Reading the NSE Archive",
-                f"{done:,} of {total:,} sessions · {fetched:,} downloaded from NSE"))
+            # Equities fill 25–59%, the index archive 60–69%: both are phase 2, Price Data.
+            stages = {"equities": (25, 34, "Reading the NSE Archive", "sessions"),
+                      "indices": (60, 9, "Reading NSE's Index Closes", "sessions of index closes")}
+
+            def _archive(stage, done, total, fetched):
+                lo, span, label, what = stages[stage]
+                progress_bar(slot, lo + int(span * done / max(total, 1)), label,
+                             f"{done:,} of {total:,} {what} · {fetched:,} downloaded from NSE")
+
+            data = load_data(universe, start, params["asof"], progress=_archive)
             console.item("Archive", f"{data.close.shape[0]:,} sessions · {data.close.shape[1]:,} companies · "
                                     f"{data.set_aside:,} split, bonus or listing days set aside")
+            if universe.point_in_time:
+                console.item("Judged against", f"{universe.benchmark_name} · {data.benchmark_source}")
         else:
             _step(slot, 25, "Downloading Prices",
                   f"{len(universe.tickers)} {universe.unit.lower()} · Yahoo Finance · since {start:%b %Y}")
@@ -243,6 +254,8 @@ def notices_for(a, asof_requested: dt.date) -> list[dict]:
         out.append({"kind": "warning", "title": "Substitute constituents",
                     "body": f"The live {a.universe.name} list could not be fetched, so a built-in list of large "
                             f"caps stands in. Every reading describes that list, not the index."})
+    if a.data.benchmark_note:
+        out.append({"kind": "info", "title": f"Judged against {a.index_name}", "body": a.data.benchmark_note})
     if not a.uses_index:
         out.append({"kind": "info", "title": "No index price",
                     "body": f"Yahoo has no usable history for this index, so the record is measured on "

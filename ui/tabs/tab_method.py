@@ -65,10 +65,13 @@ COUNTING = (
     ("Gaps", f"The previous close is carried across gaps of up to {MAX_GAP} sessions"),
     ("Thin sessions", f"Dropped when fewer than max({MIN_ASSETS_PER_DAY}, {MIN_COVERAGE:.0%} of the "
                       f"constituents listed that day) traded"),
-    ("Whole market", f"NSE ALL is read from NSE's daily bhavcopies: main-board equities (series EQ and BE), "
+    ("Whole market", f"NSE ALL is read from NSE's daily bhavcopies: main-board company shares (series EQ and BE), "
                      f"no ETFs or rights entitlements. Each company's close is counted against the exchange's "
                      f"own previous close, and a move beyond {ACTION_MOVE:.0%} is set aside as a split, bonus or "
-                     f"listing day"),
+                     f"listing day. It is judged against NIFTY TOTAL MARKET from NSE's index archive (NIFTY 500 "
+                     f"for a record older than that index)"),
+    ("ETF 30", "Thirty ETFs from the Samhita portfolio sheet, read from the same archive by ISIN, so an ETF "
+               "that changed symbol keeps its whole history; measured on their equal-weighted basket"),
 )
 
 OSCILLATORS = (

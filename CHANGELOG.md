@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.6.0] — 2026-12-06 — *The ETF 30, and the whole market's own index*
+### Added
+- **The ETF 30.** Thirty NSE ETFs, from the portfolio sheet in Samhita (`Summary Report.xlsx`: names and
+  symbols only), as a universe under India Indexes, just above NIFTY 500. Read from NSE's bhavcopy archive
+  by ISIN, not from Yahoo by symbol: twelve of the thirty have changed symbol (ICICINIFTY is NIFTYIETF,
+  KOTAKMNC is MNC…), and Yahoo starts a renamed ETF on its new symbol's first day, so NIFTYIETF there
+  reached back only to Sep 2026. Every one now keeps its history from listing. There is no published
+  index of these thirty, so the record is measured on their equal-weighted basket. Their groups (Broad
+  Market, Financials, Sectors, Themes, Precious Metals, International) are what each tracks.
+- **NSE's index archive.** Every NSE index's daily close, read from the exchange's own files and kept in the
+  same kind of disk store as the bhavcopies.
+### Fixed
+- **NSE ALL is judged against the whole market's own index.** It was measured against NIFTY 500, which
+  the Data page's Index card and the command bar then named beside "NSE ALL", as though it were that
+  universe's index. It is now judged against NIFTY TOTAL MARKET, the broadest index NSE computes, read from
+  the index archive. That index begins in Dec 2021: a record reaching further back (the 10-year history) is
+  judged against NIFTY 500 from the same archive, and the notice rail and the run log say so.
+- **A session needs ten constituents trading.** The floor was relaxed to "everyone listed" whenever fewer
+  than ten were listed, so a list whose first six members had listed read its breadth off six. It is now
+  relaxed only for a universe smaller than ten altogether (none of today's): the ETF 30's record starts in
+  June 2022, once ten of its ETFs had listed.
+- The Index card says where its series comes from (Yahoo Finance and the symbol, or NSE's index archive).
+### Changed
+- **The archive keeps ETFs.** A v1 store held company shares only; the v2 store (`sessions_v2.parquet`) keeps
+  ETFs too, so the first run after this release rebuilds it once (about three minutes). NSE ALL still counts
+  company shares only. The v1 file is left where it was and can be deleted.
+
+---
+
 ## [3.5.4] — 2026-12-04 — *Every number signed with a minus*
 ### Fixed
 - **Every signed number carries the typographic minus** (−0.97, not -0.97), as the family writes them. It

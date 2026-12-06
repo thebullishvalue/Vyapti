@@ -8,8 +8,9 @@ ones included — which an index's current constituent list cannot.
 What is kept (the main board's equities):
   * series EQ (rolling settlement) and BE (trade-for-trade); SME boards, bonds, government
     securities and the like are not equities of the main board;
-  * Indian equity ISINs only (``INE…``) — ETFs and mutual-fund units also trade in series EQ,
-    under ``INF…`` ISINs;
+  * company shares (``INE…`` ISINs) and exchange-traded funds (``INF…``, which also trade in
+    series EQ). The whole-market universe takes the shares only; an ETF universe takes its own
+    ISINs. An ISIN survives a change of symbol, so a renamed ETF keeps its whole history;
   * no rights entitlements (``SYMBOL-RE``, ``SYMBOL-RE1``…), which trade as equities for a few
     weeks and track a right, not a company.
 
@@ -88,7 +89,7 @@ def parse(raw: bytes) -> pd.DataFrame:
         df[c] = df[c].astype(str).str.strip()
     for c in ("close", "prev_close", "volume"):
         df[c] = pd.to_numeric(df[c], errors="coerce")
-    keep = (df["series"].isin(SERIES) & df["isin"].str.startswith("INE") & ~df["symbol"].str.contains(_RIGHTS)
+    keep = (df["series"].isin(SERIES) & df["isin"].str[:3].isin(("INE", "INF")) & ~df["symbol"].str.contains(_RIGHTS)
             & (df["close"] > 0) & (df["prev_close"] > 0))
     return df[keep].drop_duplicates("isin").reset_index(drop=True)
 
@@ -134,36 +135,32 @@ def weekdays(start: dt.date, end: dt.date) -> list[dt.date]:
     return days
 
 
-def _holidays(root: Path) -> set[str]:
-    f = root / "holidays.txt"
+def _holidays(root: Path, name: str = "holidays.txt") -> set[str]:
+    f = root / name
     return set(f.read_text().split()) if f.exists() else set()
 
 
-STORE = "sessions.parquet"
+#: v2 keeps ETFs (INF ISINs) as well as company shares; a v1 store held shares only and is left
+#: unread, so the archive rebuilds once into the new store.
+STORE = "sessions_v2.parquet"
+INDEX_STORE = "indices.parquet"
 
 
-def _read_store(root: Path) -> pd.DataFrame:
-    """Every session cached so far, as one long frame with a ``date`` column (one columnar file:
-    reading it is a single read however many sessions it holds)."""
-    f = root / STORE
-    if f.exists():
-        return pd.read_parquet(f)
-    return pd.DataFrame(columns=["date", *COLUMNS])
+def _sync(start: dt.date, end: dt.date, *, store_name: str, holidays_name: str, fetch, sort_cols: list[str],
+          text_cols: tuple[str, ...], progress=None, workers: int = WORKERS, today: dt.date | None = None
+          ) -> pd.DataFrame:
+    """One daily NSE archive kept as one columnar store: read what is stored, fetch what is not.
 
-
-def load_archive(start: dt.date, end: dt.date, *, progress=None, fetch=fetch_day, workers: int = WORKERS,
-                 today: dt.date | None = None) -> pd.DataFrame:
-    """Every session from ``start`` to ``end`` as one long frame (``date`` + the kept rows): from the
-    disk store where present, else fetched from NSE and added to it.
-
-    ``progress(done, total, fetched)`` is called as sessions arrive. A missing file older than
-    ``HOLIDAY_AFTER_DAYS`` is remembered as a holiday; a recent one is asked for again next time,
-    since NSE publishes the day's file in the evening.
+    ``fetch(day, session)`` returns that day's rows, or None when NSE has no file. A missing file
+    older than ``HOLIDAY_AFTER_DAYS`` is remembered as a holiday; a recent one is asked for again
+    next time, since NSE publishes the day's files in the evening. ``progress(done, total,
+    fetched)`` is called as sessions arrive. Returns the rows from ``start`` to ``end``.
     """
     today = today or dt.date.today()
     root = cache_dir()
-    holidays = _holidays(root)
-    store = _read_store(root)
+    holidays = _holidays(root, holidays_name)
+    f = root / store_name
+    store = pd.read_parquet(f) if f.exists() else pd.DataFrame(columns=["date", *sort_cols[1:]])
     have = set(pd.DatetimeIndex(store["date"].unique()).date) if len(store) else set()
     wanted = [d for d in weekdays(start, end) if f"{d:%Y%m%d}" not in holidays]
     todo = [d for d in wanted if d not in have]
@@ -188,19 +185,89 @@ def load_archive(start: dt.date, end: dt.date, *, progress=None, fetch=fetch_day
     if fetched:
         store = pd.concat([store, *fetched], ignore_index=True) if len(store) else pd.concat(fetched, ignore_index=True)
         store["date"] = pd.to_datetime(store["date"])
-        store = store.sort_values(["date", "isin"]).reset_index(drop=True)
-        for c in ("symbol", "isin", "series"):        # dictionary-encoded: a fraction of the size and read time
+        store = store.sort_values(sort_cols).reset_index(drop=True)
+        for c in text_cols:                            # dictionary-encoded: a fraction of the size and read time
             store[c] = store[c].astype(str).astype("category")
-        tmp = root / (STORE + ".tmp")
+        tmp = root / (store_name + ".tmp")
         store.to_parquet(tmp, index=False)
-        tmp.replace(root / STORE)                      # atomic: a reader never sees half a store
+        tmp.replace(f)                                 # atomic: a reader never sees half a store
     if new_holidays:
-        with open(root / "holidays.txt", "a") as fh:
+        with open(root / holidays_name, "a") as fh:
             fh.write("\n".join(new_holidays) + "\n")
     if not len(store):
         return store
     dates = store["date"]
     return store[(dates >= pd.Timestamp(start)) & (dates <= pd.Timestamp(end))].reset_index(drop=True)
+
+
+def load_archive(start: dt.date, end: dt.date, *, progress=None, fetch=None, workers: int = WORKERS,
+                 today: dt.date | None = None) -> pd.DataFrame:
+    """Every equity session from ``start`` to ``end`` as one long frame (``date`` + the kept rows)."""
+    return _sync(start, end, store_name=STORE, holidays_name="holidays.txt", fetch=fetch or fetch_day,
+                 sort_cols=["date", "isin"], text_cols=("symbol", "isin", "series"), progress=progress,
+                 workers=workers, today=today)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# NSE'S INDEX ARCHIVE (every index's daily close)
+# ══════════════════════════════════════════════════════════════════════════════
+
+#: The whole-market reference: the broadest index NSE computes. Its history starts in late 2021;
+#: a record reaching further back uses NIFTY 500 (``REFERENCE_FALLBACK``) and says so.
+WHOLE_MARKET_INDEX = "NIFTY TOTAL MARKET"
+REFERENCE_FALLBACK = "NIFTY 500"
+
+
+def index_url(day: dt.date) -> str:
+    return f"https://nsearchives.nseindia.com/content/indices/ind_close_all_{day:%d%m%Y}.csv"
+
+
+def parse_indices(raw: bytes) -> pd.DataFrame:
+    """NSE's daily all-index file → ``index`` (upper-cased name), ``close``."""
+    df = pd.read_csv(io.BytesIO(raw))
+    df.columns = [str(c).strip() for c in df.columns]
+    if "Index Name" not in df.columns or "Closing Index Value" not in df.columns:
+        raise ValueError("unrecognised index-file layout")
+    out = pd.DataFrame({"index": df["Index Name"].astype(str).str.strip().str.upper(),
+                        "close": pd.to_numeric(df["Closing Index Value"], errors="coerce")})
+    return out[out["close"] > 0].drop_duplicates("index").reset_index(drop=True)
+
+
+def fetch_index_day(day: dt.date, session: requests.Session | None = None, retries: int = 3) -> pd.DataFrame | None:
+    """One session's closes for every NSE index, or None when no file exists."""
+    s = session or requests
+    for attempt in range(retries):
+        try:
+            r = s.get(index_url(day), headers=_HEADERS, timeout=30)
+        except requests.RequestException:
+            time.sleep(1.5 * (attempt + 1))
+            continue
+        if r.status_code == 404:
+            return None
+        if r.status_code == 200 and r.content:
+            return parse_indices(r.content)
+        time.sleep(1.5 * (attempt + 1))
+    raise ConnectionError(f"NSE did not serve the index file for {day:%d %b %Y} after {retries} attempts")
+
+
+def load_index_archive(start: dt.date, end: dt.date, *, progress=None, fetch=None, workers: int = WORKERS,
+                       today: dt.date | None = None) -> pd.DataFrame:
+    """Every index's close, every session from ``start`` to ``end`` (``date``, ``index``, ``close``)."""
+    return _sync(start, end, store_name=INDEX_STORE, holidays_name="index_holidays.txt",
+                 fetch=fetch or fetch_index_day, sort_cols=["date", "index"], text_cols=("index",),
+                 progress=progress, workers=workers, today=today)
+
+
+def index_series(long: pd.DataFrame, name: str) -> pd.Series | None:
+    """One index's closes as a date-indexed series (None if the archive never carried it)."""
+    if long is None or not len(long):
+        return None
+    rows = long[long["index"].astype(str) == name.upper()]
+    if not len(rows):
+        return None
+    s = pd.Series(rows["close"].to_numpy(dtype=float), index=pd.to_datetime(rows["date"]), name=name).sort_index()
+    s.index.name = "Date"
+    return s
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -216,12 +283,21 @@ class ArchiveMatrices:
     set_aside: int = 0             # corporate-action / listing days excluded
 
 
-def to_matrices(long: pd.DataFrame) -> ArchiveMatrices:
-    """Stack the sessions (one long frame, as ``load_archive`` returns) into date × ISIN matrices."""
+def to_matrices(long: pd.DataFrame, isins=None, shares_only: bool = False) -> ArchiveMatrices:
+    """Stack the sessions (one long frame, as ``load_archive`` returns) into date × ISIN matrices.
+
+    ``isins`` keeps only those securities; ``shares_only`` keeps company shares (``INE…``) and drops ETFs.
+    """
+    empty = pd.DataFrame()
     if long is None or not len(long):
-        empty = pd.DataFrame()
         return ArchiveMatrices(empty, empty, empty)
     long = long.assign(date=pd.to_datetime(long["date"]), isin=long["isin"].astype(str))
+    if shares_only:
+        long = long[long["isin"].str.startswith("INE")]
+    if isins is not None:
+        long = long[long["isin"].isin(set(isins))]
+    if not len(long):
+        return ArchiveMatrices(empty, empty, empty)
     price = long.pivot(index="date", columns="isin", values="close").sort_index()
     prev = long.pivot(index="date", columns="isin", values="prev_close").reindex_like(price)
     ret = price / prev - 1

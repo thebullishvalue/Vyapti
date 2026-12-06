@@ -25,13 +25,54 @@ NSE_ALL = "NSE ALL"
 #: publishes one per constituent (~750 companies); the rest of the market has no free label.
 TOTAL_MARKET_URL = "https://www.niftyindices.com/IndexConstituent/ind_niftytotalmarket_list.csv"
 
+ETF_30 = "ETF 30"
 INDIA_INDEX_LIST = [
-    "NIFTY 50", "NIFTY NEXT 50", "NIFTY 100", "NIFTY 200", "NIFTY 500",
+    "NIFTY 50", "NIFTY NEXT 50", "NIFTY 100", "NIFTY 200", ETF_30, "NIFTY 500",
     "NIFTY MIDCAP 50", "NIFTY MIDCAP 100", "NIFTY SMLCAP 100", "NIFTY BANK",
     "NIFTY AUTO", "NIFTY FIN SERVICE", "NIFTY FMCG", "NIFTY IT",
     "NIFTY MEDIA", "NIFTY METAL", "NIFTY PHARMA",
 ]
 US_INDEX_LIST = ["S&P 500", "DOW JONES", "NASDAQ 100"]
+
+#: The ETF 30: thirty NSE-listed ETFs, from the portfolio sheet in thebullishvalue/Samhita
+#: ("Summary Report.xlsx": ASSET NAME and SYMBOL only). ISIN → (symbol today, name, group).
+#: Keyed by ISIN because twelve of the thirty have changed symbol (ICICINIFTY is NIFTYIETF,
+#: KOTAKMNC is MNC…): read by ISIN from NSE's bhavcopy archive, each keeps its whole history,
+#: where Yahoo starts a renamed ETF on its new symbol's first day. The groups are what the ETF
+#: tracks; a group of fewer than five reads in the breadth but forms no sector of its own. There is
+#: no published index of these thirty, so the record is measured on their equal-weighted basket.
+ETF_30_META = {
+    "INF109K012R6": ("NIFTYIETF", "ICICI Prudential Nifty 50 ETF", "Broad Market"),
+    "INF247L01BU1": ("MONIFTY500", "Motilal Oswal Nifty 500 ETF", "Broad Market"),
+    "INF109KC11W8": ("MIDCAPIETF", "ICICI Prudential Nifty Midcap 150 ETF", "Broad Market"),
+    "INF247L01CH6": ("MOSMALL250", "Motilal Oswal Nifty Smallcap 250", "Broad Market"),
+    "INF109KC17L8": ("FINIETF", "ICICI Prudential Nifty Financial Serv. Ex-Bank ETF", "Financials"),
+    "INF109KC10S8": ("PSUBNKIETF", "ICICI Prudential Nifty PSU Bank ETF", "Financials"),
+    "INF109KC18U7": ("PVTBANIETF", "ICICI Prudential Nifty Private Bank ETF", "Financials"),
+    "INF754K01TX4": ("ECAPINSURE", "Edelweiss BSE Capital Markets & Insurance ETF", "Financials"),
+    "INF109KC10V2": ("AUTOIETF", "ICICI Prudential Nifty Auto ETF", "Sectors"),
+    "INF109KC19V3": ("FMCGIETF", "ICICI Prudential Nifty FMCG ETF", "Sectors"),
+    "INF109KC1Q72": ("HEALTHIETF", "ICICI Prudential Nifty Healthcare ETF", "Sectors"),
+    "INF109KC16I6": ("ITIETF", "ICICI Prudential Nifty IT ETF", "Sectors"),
+    "INF109KC19W1": ("METALIETF", "ICICI Prudential Nifty Metal ETF", "Sectors"),
+    "INF109KC18W3": ("OILIETF", "ICICI Prudential Nifty Oil & Gas ETF", "Sectors"),
+    "INF247L01CI4": ("MOREALTY", "Motilal Oswal Nifty Realty ETF", "Sectors"),
+    "INF174KA1XV0": ("CHEMICAL", "Kotak Nifty Chemicals ETF", "Sectors"),
+    "INF666M01LM6": ("GROWWPOWER", "Groww BSE Power ETF", "Sectors"),
+    "INF109KC19O8": ("COMMOIETF", "ICICI Prudential Nifty Commodities ETF", "Themes"),
+    "INF109KC1V42": ("CONSUMIETF", "ICICI Prudential Nifty Consumption ETF", "Themes"),
+    "INF457M01133": ("CPSEETF", "CPSE ETF", "Themes"),
+    "INF769K01LQ3": ("EVINDIA", "Mirae Asset Nifty EV and New Age Automotive ETF", "Themes"),
+    "INF109KC16E5": ("INFRAIETF", "ICICI Prudential Nifty Infrastructure ETF", "Themes"),
+    "INF769K01IB1": ("MAKEINDIA", "Mirae Asset Nifty India Manufacturing ETF", "Themes"),
+    "INF174KA1JF2": ("MNC", "Kotak Nifty MNC ETF", "Themes"),
+    "INF247L01DJ0": ("MODEFENCE", "Motilal Oswal Nifty India Defence ETF", "Themes"),
+    "INF277KA1364": ("TNIDETF", "Tata Nifty India Digital ETF", "Themes"),
+    "INF109KC1NT3": ("GOLDIETF", "ICICI Prudential Gold ETF", "Precious Metals"),
+    "INF109KC1Y56": ("SILVERIETF", "ICICI Prudential Silver ETF", "Precious Metals"),
+    "INF769K01HP3": ("MASPTOP50", "Mirae Asset S&P 500 Top 50 ETF", "International"),
+    "INF247L01AP3": ("MON100", "Motilal Oswal NASDAQ 100 ETF", "International"),
+}
 
 NSE_BASE_URL = "https://www.niftyindices.com/IndexConstituent/"
 INDEX_URL_MAP = {
@@ -163,9 +204,12 @@ class Universe:
     point_in_time: bool = False               # each session counts the members of that day, delisted ones included
     benchmark_name: str | None = None         # what the benchmark is called, when it is not the universe itself
     symbols: dict[str, str] = field(default_factory=dict)   # column → the symbol a reader knows it by
+    unit_name: str | None = None              # what one constituent is called, when not "Stocks"/"Assets"
 
     @property
     def unit(self) -> str:
+        if self.unit_name:
+            return self.unit_name
         return "Stocks" if self.kind in (INDIA, US, INDIA_MARKET) else "Assets"
 
 
@@ -276,7 +320,22 @@ def fetch_india_wiki_constituents(index: str) -> pd.DataFrame | None:
     return _wiki_constituents(url, lo, hi)
 
 
+def get_etf30_universe() -> Universe:
+    isins = list(ETF_30_META)
+    return Universe(
+        kind=INDIA, name=ETF_30, tickers=isins,
+        sectors={i: g for i, (_, _, g) in ETF_30_META.items()},
+        names={i: n for i, (_, n, _) in ETF_30_META.items()},
+        symbols={i: sym for i, (sym, _, _) in ETF_30_META.items()},
+        loader="nse_bhavcopy", unit_name="ETFs",
+        source=f"NSE bhavcopy archive · {len(isins)} ETFs from the Samhita portfolio sheet, followed by ISIN "
+               f"through symbol changes",
+    )
+
+
 def get_india_universe(index: str) -> Universe:
+    if index == ETF_30:
+        return get_etf30_universe()
     if index not in INDEX_URL_MAP:
         raise ValueError(f"Unknown India index: {index}")
     try:
@@ -357,8 +416,10 @@ def get_nse_all_universe() -> Universe:
     is filled by the loader (``breadth.pipeline.load_data``)."""
     industries = total_market_industries()
     return Universe(
-        kind=INDIA_MARKET, name=NSE_ALL, tickers=[], sectors=industries, benchmark=BENCHMARKS["NIFTY 500"],
-        benchmark_name="NIFTY 500", loader="nse_bhavcopy", point_in_time=True,
+        kind=INDIA_MARKET, name=NSE_ALL, tickers=[], sectors=industries,
+        # Judged against NIFTY TOTAL MARKET from NSE's index archive (set by the loader, which falls
+        # back to NIFTY 500 for a record older than that index); Yahoo carries neither series in full.
+        benchmark=None, benchmark_name="NIFTY TOTAL MARKET", loader="nse_bhavcopy", point_in_time=True,
         source="NSE bhavcopy archive · every main-board company, as each session recorded it"
                + ("" if industries else " · industries unavailable (NSE index file unreachable)"),
     )

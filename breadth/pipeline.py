@@ -9,7 +9,7 @@ import pandas as pd
 
 from . import bhavcopy, narrative, study
 from . import indicators as ind
-from .data import WARMUP_CALENDAR_DAYS, MarketData, download_market_data, fetch_benchmark
+from .data import WARMUP_CALENDAR_DAYS, MarketData, download_market_data
 from .universe import COMMODITIES, CURRENCY, Universe, resolve_universe
 
 
@@ -117,25 +117,53 @@ def build_analysis(universe: Universe, data: MarketData, start_date, end_date, p
 def load_data(universe: Universe, start_date, end_date, progress=None) -> MarketData:
     """Prices for ``universe`` from ``start_date`` (less the warm-up) to ``end_date``.
 
-    A bhavcopy universe reads NSE's archive (``progress(done, total, fetched)`` follows it) and
-    fills in ``universe.tickers``, ``symbols`` and ``names`` from what the sessions contained.
+    A bhavcopy universe reads NSE's equity archive and its index archive (``progress(stage, done,
+    total, fetched)`` follows both, ``stage`` being "equities" or "indices"), fills in
+    ``universe.tickers``, ``symbols`` and ``names`` from what the sessions contained, and is judged
+    against NIFTY TOTAL MARKET, or NIFTY 500 when the record reaches back before that index began.
     Every other universe downloads its listed tickers from Yahoo.
     """
     if universe.loader != "nse_bhavcopy":
-        return download_market_data(universe.tickers, start_date, end_date, benchmark=universe.benchmark,
+        data = download_market_data(universe.tickers, start_date, end_date, benchmark=universe.benchmark,
                                     invert=universe.invert)
+        if data.benchmark_ticker:
+            data.benchmark_source = f"Yahoo Finance · {data.benchmark_ticker}"
+        return data
     from_day = start_date - datetime.timedelta(days=WARMUP_CALENDAR_DAYS)
-    days = bhavcopy.load_archive(from_day, end_date, progress=progress)
-    m = bhavcopy.to_matrices(days)
+    stage = (lambda name: (lambda done, total, fetched: progress(name, done, total, fetched))) if progress \
+        else (lambda name: None)
+    days = bhavcopy.load_archive(from_day, end_date, progress=stage("equities"))
+    whole_market = universe.point_in_time
+    m = bhavcopy.to_matrices(days, isins=None if whole_market else universe.tickers, shares_only=whole_market)
     if m.index.empty:
         raise RuntimeError("NSE's bhavcopy archive returned no sessions for this period")
+    if not whole_market:
+        # A fixed list (the ETF 30): its own names and today's symbols; no index of its own, so the
+        # record is measured on its equal-weighted basket.
+        return MarketData(close=m.index, returns=m.returns, price=m.price, set_aside=m.set_aside,
+                          missing=[universe.symbols.get(i, i) for i in universe.tickers if i not in m.index.columns])
     names = bhavcopy.equity_names()
     universe.tickers = list(m.index.columns)
     universe.symbols = m.symbols
     universe.names = {i: names.get(i, "") for i in universe.tickers}
-    bench = fetch_benchmark(universe.benchmark, start_date, end_date)
+    indices = bhavcopy.load_index_archive(from_day, end_date, progress=stage("indices"))
+    bench, name, note = _whole_market_reference(indices, start_date)
+    universe.benchmark_name = name
     return MarketData(close=m.index, returns=m.returns, price=m.price, benchmark=bench,
-                      benchmark_ticker=universe.benchmark if bench is not None else None, set_aside=m.set_aside)
+                      benchmark_ticker=name if bench is not None else None, set_aside=m.set_aside,
+                      benchmark_source="NSE index archive" if bench is not None else "", benchmark_note=note)
+
+
+def _whole_market_reference(indices: pd.DataFrame, start_date) -> tuple[pd.Series | None, str, str]:
+    """NIFTY TOTAL MARKET when its history covers the record, else NIFTY 500, with the reason."""
+    tm = bhavcopy.index_series(indices, bhavcopy.WHOLE_MARKET_INDEX)
+    if tm is not None and tm.index[0] <= pd.Timestamp(start_date):
+        return tm, bhavcopy.WHOLE_MARKET_INDEX, ""
+    fallback = bhavcopy.index_series(indices, bhavcopy.REFERENCE_FALLBACK)
+    began = f"began in {tm.index[0]:%b %Y}" if tm is not None else "is not in NSE's index files"
+    note = (f"NIFTY TOTAL MARKET {began}, after this record starts ({pd.Timestamp(start_date):%b %Y}), so the "
+            f"record is judged against {bhavcopy.REFERENCE_FALLBACK}.")
+    return fallback, bhavcopy.REFERENCE_FALLBACK, note
 
 
 def run(kind: str, index: str | None, start_date, end_date, years: int = 5) -> Analysis | None:

@@ -145,7 +145,10 @@ def compute_panel(close: pd.DataFrame, returns: pd.DataFrame | None = None) -> p
     adv, dec, unch = (rets > 0).sum(axis=1), (rets < 0).sum(axis=1), (rets == 0).sum(axis=1)
     total = adv + dec + unch
     alive = listed(close).sum(axis=1)
-    min_total = np.minimum(np.maximum(MIN_ASSETS_PER_DAY, np.ceil(MIN_COVERAGE * alive)), alive)
+    # At least MIN_ASSETS_PER_DAY must trade, relaxed only for a universe that is smaller than that
+    # altogether — not for one that is small so far: an ETF list whose first six members had listed
+    # would otherwise read breadth off six ETFs.
+    min_total = np.minimum(np.maximum(MIN_ASSETS_PER_DAY, np.ceil(MIN_COVERAGE * alive)), close.shape[1])
     keep = (total >= min_total) & (alive > 0)
     keep.iloc[0] = False
 

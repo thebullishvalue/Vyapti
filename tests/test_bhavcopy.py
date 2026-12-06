@@ -40,7 +40,7 @@ ROWS = [
     ("AAA", "INE000A01011", "EQ", 110, 100),      # kept
     ("BBB", "INE000B01011", "BE", 90, 100),       # kept (trade-for-trade)
     ("CCC", "INE000C01011", "SM", 50, 40),        # SME board: dropped
-    ("GOLDETF", "INF000D01011", "EQ", 60, 59),    # ETF under an INF ISIN: dropped
+    ("GOLDETF", "INF000D01011", "EQ", 60, 59),    # ETF under an INF ISIN: kept (the ETF 30 reads them)
     ("AAA-RE1", "INE000E01011", "EQ", 2, 3),      # rights entitlement: dropped
     ("GSEC", "IN0020230010", "GS", 99, 98),       # government security: dropped
     ("ZERO", "INE000F01011", "EQ", 0, 10),        # no close: dropped
@@ -48,10 +48,10 @@ ROWS = [
 
 
 @pytest.mark.parametrize("raw", [udiff_csv(ROWS), legacy_zip(ROWS)])
-def test_parse_keeps_main_board_equities_in_both_layouts(raw):
+def test_parse_keeps_main_board_shares_and_etfs_in_both_layouts(raw):
     df = bc.parse(raw)
     assert list(df.columns) == bc.COLUMNS
-    assert sorted(df["symbol"]) == ["AAA", "BBB"]
+    assert sorted(df["symbol"]) == ["AAA", "BBB", "GOLDETF"]
     assert df.set_index("symbol").loc["AAA", "prev_close"] == 100
 
 
@@ -78,7 +78,7 @@ def test_fetch_day_falls_back_to_the_other_layout(monkeypatch):
     sess = FakeSession(lambda url: FakeResponse(404) if "BhavCopy_NSE_CM" in url
                        else FakeResponse(200, legacy_zip(ROWS)))
     df = bc.fetch_day(dt.date(2024, 8, 1), sess)         # UDiFF era: tried first, then legacy
-    assert len(df) == 2 and "BhavCopy_NSE_CM" in sess.urls[0] and "cm01AUG2024bhav" in sess.urls[1]
+    assert len(df) == 3 and "BhavCopy_NSE_CM" in sess.urls[0] and "cm01AUG2024bhav" in sess.urls[1]
 
 
 def test_fetch_day_none_when_no_file_and_error_when_unserved(monkeypatch):
@@ -163,6 +163,12 @@ def test_returns_path_counts_what_the_exchange_recorded():
     assert list(p["Advances"]) == [8, 8] and list(p["Declines"]) == [4, 4]
 
 
+def _fake_indices(bench: pd.Series, total_market_from=None) -> pd.DataFrame:
+    tm = bench if total_market_from is None else bench.loc[pd.Timestamp(total_market_from):]
+    return pd.concat([pd.DataFrame({"date": tm.index, "index": "NIFTY TOTAL MARKET", "close": tm.to_numpy()}),
+                      pd.DataFrame({"date": bench.index, "index": "NIFTY 500", "close": bench.to_numpy() * 2})])
+
+
 def _fake_archive(n_days=600):
     uni, data = make_market(n_days=n_days, n_assets=40, end="2026-11-27")
     close = data.close.copy()
@@ -180,17 +186,19 @@ def test_nse_all_end_to_end(monkeypatch):
     monkeypatch.setattr(uv, "total_market_industries", lambda: {f"INET{i:03d}": f"Sector {i % 3}" for i in range(15)})
     monkeypatch.setattr(pipeline.bhavcopy, "load_archive", lambda s, e, progress=None: long)
     monkeypatch.setattr(pipeline.bhavcopy, "equity_names", lambda: {"INET001": "Company One Ltd"})
-    monkeypatch.setattr(pipeline, "fetch_benchmark", lambda t, s, e: bench)
+    monkeypatch.setattr(pipeline.bhavcopy, "load_index_archive", lambda s, e, progress=None: _fake_indices(bench))
 
     u = uv.resolve_universe(uv.INDIA_MARKET)
-    assert (u.name, u.loader, u.point_in_time, u.benchmark_name) == ("NSE ALL", "nse_bhavcopy", True, "NIFTY 500")
+    assert (u.name, u.loader, u.point_in_time) == ("NSE ALL", "nse_bhavcopy", True) and u.benchmark is None
     assert uv.index_options(uv.INDIA_MARKET) == ["NSE ALL"]
     data = pipeline.load_data(u, dt.date(2025, 6, 1), dt.date(2026, 11, 27))
     assert len(u.tickers) == 40 and u.symbols["INET001"] == "SINET001" and u.names["INET001"] == "Company One Ltd"
     assert data.set_aside == 1 and data.returns is not None and data.price is not None
 
+    assert (data.benchmark_ticker, data.benchmark_source, data.benchmark_note) == \
+        ("NIFTY TOTAL MARKET", "NSE index archive", "")
     a = build_analysis(u, data, dt.date(2026, 5, 1), dt.date(2026, 11, 27))
-    assert a.index_name == "NIFTY 500" and a.uses_index and "NIFTY 500" in a.verdict.sentence
+    assert a.index_name == "NIFTY TOTAL MARKET" and a.uses_index and "NIFTY TOTAL MARKET" in a.verdict.sentence
     assert a.panel["Coverage"].min() >= 95            # each day against the companies listed that day
     assert set(a.sectors["Sector"]) <= {"Sector 0", "Sector 1", "Sector 2"}    # no "Unclassified" sector
     row = a.stocks.set_index("Symbol").loc["SINET000"]
@@ -203,10 +211,101 @@ def test_universe_line_for_a_point_in_time_universe(monkeypatch):
     monkeypatch.setattr(uv, "total_market_industries", lambda: {})
     monkeypatch.setattr(pipeline.bhavcopy, "load_archive", lambda s, e, progress=None: long)
     monkeypatch.setattr(pipeline.bhavcopy, "equity_names", lambda: {})
-    monkeypatch.setattr(pipeline, "fetch_benchmark", lambda t, s, e: bench)
+    monkeypatch.setattr(pipeline.bhavcopy, "load_index_archive", lambda s, e, progress=None: _fake_indices(bench))
     u = uv.resolve_universe(uv.INDIA_MARKET)
     a = build_analysis(u, pipeline.load_data(u, dt.date(2025, 6, 1), dt.date(2026, 11, 27)),
                        dt.date(2026, 5, 1), dt.date(2026, 11, 27))
     line = app.universe_line(a)
     assert line.startswith("NSE ALL · 40 stocks traded on 27 Nov 2026") and "40 listed over the history" in line
     assert "industries unavailable" in u.source
+
+
+def test_store_is_versioned_now_that_it_keeps_etfs():
+    assert bc.STORE == "sessions_v2.parquet"
+
+
+def test_to_matrices_selects_shares_or_a_list():
+    idx = pd.bdate_range("2026-01-01", periods=3)
+    close = pd.DataFrame({"INE1": [10, 11, 12], "INF1": [5, 5.5, 6], "INF2": [1, 1.1, 1.2]}, index=idx)
+    long = _long(close, close.shift(1).fillna(close.iloc[0]))
+    assert list(bc.to_matrices(long, shares_only=True).index.columns) == ["INE1"]
+    assert list(bc.to_matrices(long, isins=["INF2"]).index.columns) == ["INF2"]
+    assert bc.to_matrices(long, isins=["NOPE"]).index.empty
+
+
+def test_parse_indices_and_index_series():
+    raw = (b"Index Name,Index Date,Open Index Value,High Index Value,Low Index Value,Closing Index Value\n"
+           b"Nifty Total Market,27-11-2026,1,1,1,13494.00\nNifty 500,27-11-2026,1,1,1,23949.35\n")
+    df = bc.parse_indices(raw)
+    assert dict(zip(df["index"], df["close"], strict=True)) == {"NIFTY TOTAL MARKET": 13494.0, "NIFTY 500": 23949.35}
+    long = df.assign(date=pd.Timestamp("2026-11-27"))
+    s = bc.index_series(long, "Nifty Total Market")
+    assert s.iloc[0] == 13494.0 and s.index[0] == pd.Timestamp("2026-11-27")
+    assert bc.index_series(long, "NIFTY BANK") is None
+    with pytest.raises(ValueError):
+        bc.parse_indices(b"a,b\n1,2")
+
+
+def test_index_archive_store(tmp_path, monkeypatch):
+    monkeypatch.setenv("VYAPTI_CACHE", str(tmp_path))
+    calls = []
+
+    def fake(day, session=None):
+        calls.append(day)
+        return pd.DataFrame({"index": ["NIFTY TOTAL MARKET"], "close": [100.0 + day.day]})
+
+    start, end = dt.date(2026, 11, 2), dt.date(2026, 11, 6)
+    first = bc.load_index_archive(start, end, fetch=fake, today=dt.date(2026, 12, 1))
+    assert len(calls) == 5 and len(first) == 5
+    calls.clear()
+    assert len(bc.load_index_archive(start, end, fetch=fake, today=dt.date(2026, 12, 1))) == 5 and calls == []
+
+
+def test_whole_market_reference_falls_back_before_total_market_began():
+    idx = pd.bdate_range("2021-01-01", periods=600)
+    bench = pd.Series(np.linspace(100, 200, 600), index=idx)
+    indices = _fake_indices(bench, total_market_from="2022-01-03")
+    s, name, note = pipeline._whole_market_reference(indices, dt.date(2023, 1, 2))
+    assert name == "NIFTY TOTAL MARKET" and note == ""
+    s, name, note = pipeline._whole_market_reference(indices, dt.date(2021, 6, 1))
+    assert name == "NIFTY 500" and s.iloc[0] == pytest.approx(200)
+    assert "NIFTY TOTAL MARKET began in Jan 2022" in note and "judged against NIFTY 500" in note
+
+
+def test_etf30_universe_reads_its_isins_from_the_archive(monkeypatch):
+    u = uv.resolve_universe(uv.INDIA, uv.ETF_30)
+    assert uv.INDIA_INDEX_LIST.index(uv.ETF_30) == uv.INDIA_INDEX_LIST.index("NIFTY 500") - 1
+    assert len(u.tickers) == 30 and all(t.startswith("INF") for t in u.tickers)
+    assert (u.loader, u.point_in_time, u.unit, u.benchmark) == ("nse_bhavcopy", False, "ETFs", None)
+    assert u.symbols["INF109K012R6"] == "NIFTYIETF" and u.names["INF109K012R6"].startswith("ICICI Prudential Nifty 50")
+
+    # Thirty ETFs with the real ISINs; one of them renamed mid-history, one never traded.
+    idx = pd.bdate_range(end="2026-11-27", periods=500)
+    rng = np.random.default_rng(3)
+    close = pd.DataFrame(100 * np.exp(np.cumsum(rng.normal(0, 0.01, (500, 30)), 0)), index=idx, columns=u.tickers)
+    close["INF247L01AP3"] = np.nan
+    long = _long(close, close.shift(1).fillna(close.iloc[0]))
+    renamed = (long["isin"] == "INF109K012R6") & (long["date"] < idx[250])
+    long.loc[renamed, "symbol"] = "ICICINIFTY"
+    long = pd.concat([long, long[long["isin"] == "INF109K012R6"].assign(isin="INE999Z01011", symbol="SHARE")])
+    monkeypatch.setattr(pipeline.bhavcopy, "load_archive", lambda s, e, progress=None: long)
+    monkeypatch.setattr(pipeline.bhavcopy, "load_index_archive", lambda *a, **k: pytest.fail("no index needed"))
+
+    data = pipeline.load_data(u, dt.date(2026, 1, 1), dt.date(2026, 11, 27))
+    assert data.close.shape[1] == 29 and "INE999Z01011" not in data.close.columns     # its list, nothing else
+    assert data.close["INF109K012R6"].first_valid_index() == idx[0]                   # history through the rename
+    assert data.missing == ["MON100"] and data.benchmark is None
+    a = build_analysis(u, data, dt.date(2026, 6, 1), dt.date(2026, 11, 27))
+    assert not a.uses_index and a.index_name == "the equal-weighted ETF 30 basket"
+    assert "NIFTYIETF" in set(a.stocks["Symbol"])                                     # today's symbol shown
+
+
+def test_a_session_needs_ten_trading_unless_the_universe_is_smaller():
+    idx = pd.bdate_range("2026-01-01", periods=60)
+    rng = np.random.default_rng(4)
+    close = pd.DataFrame(100 * np.exp(np.cumsum(rng.normal(0, 0.01, (60, 30)), 0)), index=idx)
+    close.iloc[:30, 6:] = np.nan                       # only six of thirty listed for the first half
+    p = ind.compute_panel(close)
+    assert p.index[0] >= idx[30]                       # six is not enough to read breadth
+    small = ind.compute_panel(close.iloc[:, :6])       # a universe of six is read in full
+    assert small.index[0] == idx[1]

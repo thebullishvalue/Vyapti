@@ -67,7 +67,7 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
         {"label": "Avg coverage", "value": f"{a.panel['Coverage'].mean():.0f}%",
          "subtext": "share of the listed constituents trading each session", "color_class": "neutral"},
         {"label": "Index", "value": (a.index_name if a.uses_index else "EW basket"),
-         "subtext": (f"Yahoo Finance · {d.benchmark_ticker}" if a.uses_index else "equal-weighted constituents"),
+         "subtext": (d.benchmark_source or "the index level") if a.uses_index else "equal-weighted constituents",
          "color_class": "accent"},
     ], max_cols=4, key="data-coverage")
     if d.set_aside:
