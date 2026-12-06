@@ -14,11 +14,46 @@ Usage:
 from __future__ import annotations
 
 import datetime as dt
+import sys
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
+# ── Code updated under a running server ───────────────────────────────────────
+# .streamlit/config.toml sets fileWatcherType = "none", so Streamlit re-reads this script on every
+# run but keeps the modules it has already imported. Code pulled under a running server therefore
+# ran a NEW app.py on the OLD engine: 3.6.0's progress callback met 3.5's archive loader and the
+# run failed with "_archive() missing 1 required positional argument". Before importing them, the
+# project's modules are dropped whenever their files on disk changed since they were loaded, so an
+# update applies whole on the next run. The family console (logger_config) is not dropped: importing
+# it again would hook the terminal a second time, and it is shared byte for byte, rarely changed.
+_ROOT = Path(__file__).resolve().parent
+_PROJECT_PACKAGES = ("breadth", "ui", "config")
+
+
+def code_stamp(root: Path = _ROOT) -> float:
+    """The newest modification time among the project's own code (engine, UI layer, config)."""
+    files = [*(root / "breadth").rglob("*.py"), *(root / "ui").rglob("*.py"), root / "config.py"]
+    return max((f.stat().st_mtime for f in files if f.exists()), default=0.0)
+
+
+def drop_stale_modules(stamp: float, modules=sys.modules) -> list[str]:
+    """Forget the project's modules if they were loaded from older files than ``stamp``; returns their names."""
+    loaded = modules.get("breadth")
+    if loaded is None or getattr(loaded, "_code_stamp", None) == stamp:
+        return []
+    stale = [n for n in modules if n.split(".")[0] in _PROJECT_PACKAGES]
+    for name in stale:
+        del modules[name]
+    return stale
+
+
+_STAMP = code_stamp()
+drop_stale_modules(_STAMP)
+
+import breadth  # noqa: E402 — after the stale-module check, by design
 from breadth import build_analysis, history_start
 from breadth import indicators as ind
 from breadth import universe as uv
@@ -48,6 +83,8 @@ from ui.components import (
 from ui.tabs import tab_data, tab_engine, tab_method, tab_record, tab_sectors
 from ui.tabs.tab_landing import render_landing_page
 from ui.theme import inject_css, progress_bar
+
+breadth._code_stamp = _STAMP
 
 PAGE_ICON = (  # Tattva's exact tab icon (its cobalt ring-and-line mark), the same bytes as every member's, so the
                # family's tabs match

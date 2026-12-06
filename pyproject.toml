@@ -20,7 +20,7 @@ filterwarnings = ["ignore::DeprecationWarning"]
 "ui/tabs/*.py" = ["E501"]
 "ui/verdict.py" = ["E501"]
 "ui/charts.py" = ["E501"]
-"app.py" = ["E501"]
+"app.py" = ["E501", "E402"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["breadth", "cli", "synthetic", "ui", "config", "logger_config"]

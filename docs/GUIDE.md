@@ -112,4 +112,4 @@ Caching: constituents 1 hour, prices 5 minutes; the NSE archive on disk, extende
 | `breadth/universe.py` | Universes, constituents, sectors, index tickers |
 | `breadth/data.py` | Yahoo download, live-session append, currency inversion |
 | `breadth/bhavcopy.py` | NSE's daily bhavcopy archive (both layouts), the disk store, corporate-action handling |
-| `tests/` | 94 offline tests (network mocked, synthetic market generator) |
+| `tests/` | 95 offline tests (network mocked, synthetic market generator) |

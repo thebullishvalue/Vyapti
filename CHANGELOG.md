@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.6.1] — 2026-12-06 — *An update applies whole*
+### Fixed
+- **A run after an update no longer fails with "_archive() missing 1 required positional argument:
+  'fetched'".** The app runs with Streamlit's file watcher off, so each run re-reads `app.py` but keeps
+  the engine and UI modules it had already imported. Code updated under a running server therefore ran
+  3.6.0's `app.py` on 3.5's engine, whose archive loader called the progress hook the old way. Before
+  importing them, the app now drops the project's modules (`breadth`, `ui`, `config`) whenever their
+  files on disk are newer than what was loaded, so an update applies whole on the next run, with no
+  restart. The family console is left loaded: importing it again would hook the terminal twice.
+
+---
+
 ## [3.6.0] — 2026-12-06 — *The ETF 30, and the whole market's own index*
 ### Added
 - **The ETF 30.** Thirty NSE ETFs, from the portfolio sheet in Samhita (`Summary Report.xlsx`: names and

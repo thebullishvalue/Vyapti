@@ -136,3 +136,25 @@ def test_sector_heatmap_hover_is_a_finished_label(analysis):
     assert "customdata" not in tr.hovertemplate and "%{text}" in tr.hovertemplate
     cells = [c for row in tr.text for c in row if c]
     assert cells and all(c.split(" · ")[1] in {"oversold", "neutral", "overbought"} for c in cells)
+
+
+def test_stale_project_modules_are_dropped_only_when_their_code_changed(tmp_path):
+    import types
+
+    import app
+    fake = {"breadth": types.SimpleNamespace(_code_stamp=1.0), "breadth.pipeline": object(), "ui.theme": object(),
+            "config": object(), "logger_config": object(), "pandas": object()}
+    assert app.drop_stale_modules(1.0, fake) == [] and len(fake) == 6        # same code: nothing dropped
+    dropped = app.drop_stale_modules(2.0, fake)                               # newer files on disk
+    assert sorted(dropped) == ["breadth", "breadth.pipeline", "config", "ui.theme"]
+    assert set(fake) == {"logger_config", "pandas"}                           # the console and libraries stay
+    assert app.drop_stale_modules(3.0, {"pandas": object()}) == []            # nothing loaded yet
+
+    (tmp_path / "breadth").mkdir()
+    (tmp_path / "ui").mkdir()
+    for f in ("breadth/a.py", "ui/b.py", "config.py"):
+        (tmp_path / f).write_text("")
+    before = app.code_stamp(tmp_path)
+    import os
+    os.utime(tmp_path / "ui" / "b.py", (before + 10, before + 10))
+    assert app.code_stamp(tmp_path) == before + 10
