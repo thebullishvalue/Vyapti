@@ -110,6 +110,44 @@ def test_load_archive_stores_once_remembers_holidays_and_retries_recent_gaps(tmp
     assert bc.load_archive(dt.date(2026, 10, 5), dt.date(2026, 10, 9), fetch=fake, today=today)["date"].nunique() == 5
 
 
+def test_two_runs_filling_the_store_at_once_both_finish(tmp_path, monkeypatch):
+    """Two runs writing the store together (two viewers, or the whole market and the ETF 30 at
+    once) shared one temporary file, and the second replace found it gone: FileNotFoundError."""
+    import threading
+    monkeypatch.setenv("VYAPTI_CACHE", str(tmp_path))
+    gate = threading.Barrier(2, timeout=10)
+    real = pd.DataFrame.to_parquet
+
+    def to_parquet(self, path, *a, **k):
+        out = real(self, path, *a, **k)
+        if str(path).endswith(".tmp"):
+            gate.wait()                               # both writers hold a temporary file before either moves it
+        return out
+
+    monkeypatch.setattr(pd.DataFrame, "to_parquet", to_parquet)
+
+    def fake(day, session=None):
+        return bc.parse(udiff_csv([("AAA", "INE000A01011", "EQ", 100 + day.day, 100)]))
+
+    start, end, today = dt.date(2026, 10, 5), dt.date(2026, 10, 9), dt.date(2026, 11, 28)
+    errors, results = [], []
+
+    def run():
+        try:
+            results.append(bc.load_archive(start, end, fetch=fake, today=today, workers=1))
+        except Exception as e:                        # noqa: BLE001 — the test reports it
+            errors.append(e)
+
+    threads = [threading.Thread(target=run) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(30)
+    assert not errors, errors
+    assert [r["date"].nunique() for r in results] == [5, 5]
+    assert not list(tmp_path.rglob("*.tmp"))          # no temporary file is left behind
+
+
 def _long(close: pd.DataFrame, prev: pd.DataFrame) -> pd.DataFrame:
     rows = []
     for d in close.index:

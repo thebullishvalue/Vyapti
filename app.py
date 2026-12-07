@@ -14,7 +14,9 @@ Usage:
 from __future__ import annotations
 
 import datetime as dt
+import importlib
 import sys
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -50,10 +52,27 @@ def drop_stale_modules(stamp: float, modules=sys.modules) -> list[str]:
     return stale
 
 
-_STAMP = code_stamp()
-drop_stale_modules(_STAMP)
+#: Process-wide, so kept on ``sys``: this script is re-run on every rerun and would make a new lock each time.
+_CODE_LOCK = sys.__dict__.setdefault("_vyapti_code_lock", threading.Lock())
 
-import breadth  # noqa: E402 — after the stale-module check, by design
+
+def import_project(stamp: float, modules=sys.modules, importer=None, lock=None):
+    """The stale-module check, the package's import and its stamp, as ONE step under a process-wide lock.
+
+    Two sessions opening at once (a restart, a deploy) raced when these were apart: the second saw the
+    package half-imported by the first, without its stamp yet, took it for stale code and dropped it
+    mid-import (AttributeError: 'NoneType' object has no attribute '__dict__', inside a dataclass). Under
+    the lock the second waits, then finds the stamp current and drops nothing.
+    """
+    with (lock or _CODE_LOCK):
+        drop_stale_modules(stamp, modules)
+        pkg = importer() if importer else importlib.import_module("breadth")
+        pkg._code_stamp = stamp
+        return pkg
+
+
+_STAMP = code_stamp()
+breadth = import_project(_STAMP)
 from breadth import build_analysis, history_start
 from breadth import indicators as ind
 from breadth import universe as uv
@@ -84,7 +103,6 @@ from ui.tabs import tab_data, tab_engine, tab_method, tab_record, tab_sectors
 from ui.tabs.tab_landing import render_landing_page
 from ui.theme import inject_css, progress_bar
 
-breadth._code_stamp = _STAMP
 
 PAGE_ICON = (  # Tattva's exact tab icon (its cobalt ring-and-line mark), the same bytes as every member's, so the
                # family's tabs match

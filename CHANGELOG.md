@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.6.2] — 2026-12-06 — *Two runs at once*
+### Fixed
+- **Two runs reading the NSE archive at once both finish.** Each wrote the session store through one shared
+  temporary file, and the second to finish found it already moved: `FileNotFoundError: sessions_v2.parquet.tmp`,
+  and its run failed (found with the whole market and the ETF 30 run side by side, as two viewers would). Each
+  writer now has its own temporary file; the replace stays atomic and the last writer's store stands. The
+  index archive's store writes the same way.
+- **Two sessions opening at once both load.** 3.6.1's stale-module check could run in a second session while
+  the first was still importing the package, take the half-imported package (its stamp not yet set) for stale
+  code and drop it, and the first session failed inside a dataclass (`AttributeError: 'NoneType' object has no
+  attribute '__dict__'`) on a cold start or after a deploy. The check, the import and the stamp are one step
+  under a process-wide lock (`app.import_project`); the second session waits and finds nothing to drop.
+- Two tests reproduce both races, each with two threads held at the point of collision.
+
+---
+
 ## [3.6.1] — 2026-12-06 — *An update applies whole*
 ### Fixed
 - **A run after an update no longer fails with "_archive() missing 1 required positional argument:

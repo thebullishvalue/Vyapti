@@ -31,6 +31,7 @@ import datetime as dt
 import io
 import os
 import re
+import threading
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -188,7 +189,11 @@ def _sync(start: dt.date, end: dt.date, *, store_name: str, holidays_name: str, 
         store = store.sort_values(sort_cols).reset_index(drop=True)
         for c in text_cols:                            # dictionary-encoded: a fraction of the size and read time
             store[c] = store[c].astype(str).astype("category")
-        tmp = root / (store_name + ".tmp")
+        # The writer's OWN temporary file: two runs filling the store at once (two viewers, or the
+        # whole market and the ETF 30 together) shared one ".tmp", and the second replace found it
+        # already moved (FileNotFoundError), failing that run. The replace stays atomic; the last
+        # writer's store stands, and a session only the other run fetched is fetched again next time.
+        tmp = root / f"{store_name}.{os.getpid()}-{threading.get_ident()}.tmp"
         store.to_parquet(tmp, index=False)
         tmp.replace(f)                                 # atomic: a reader never sees half a store
     if new_holidays:

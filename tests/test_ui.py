@@ -158,3 +158,35 @@ def test_stale_project_modules_are_dropped_only_when_their_code_changed(tmp_path
     import os
     os.utime(tmp_path / "ui" / "b.py", (before + 10, before + 10))
     assert app.code_stamp(tmp_path) == before + 10
+
+
+def test_two_sessions_opening_at_once_share_one_import():
+    """A second session arriving while the first is still importing the package must wait for it, not
+    take the half-imported package (no stamp yet) for stale code and drop it from under the first."""
+    import threading
+    import time
+    import types
+
+    import app
+    modules = {"breadth": types.SimpleNamespace(_code_stamp=1.0), "breadth.pipeline": object()}
+    made = []
+
+    def importer():                                   # a slow first import, as on a cold start after an update
+        if "breadth" not in modules:
+            pkg = types.SimpleNamespace()
+            modules["breadth"] = pkg
+            made.append(pkg)
+            time.sleep(0.3)
+        return modules["breadth"]
+
+    lock = threading.Lock()
+    got = []
+    first = threading.Thread(target=lambda: got.append(app.import_project(2.0, modules, importer, lock)))
+    first.start()
+    time.sleep(0.1)                                   # the second session opens mid-import
+    second = threading.Thread(target=lambda: got.append(app.import_project(2.0, modules, importer, lock)))
+    second.start()
+    first.join(5)
+    second.join(5)
+    assert len(made) == 1 and got[0] is got[1] is made[0]      # one import, shared; nothing dropped mid-way
+    assert made[0]._code_stamp == 2.0 and "breadth.pipeline" not in modules   # the stale code did go, once
