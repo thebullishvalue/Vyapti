@@ -103,7 +103,6 @@ from ui.tabs import tab_data, tab_engine, tab_method, tab_record, tab_sectors
 from ui.tabs.tab_landing import render_landing_page
 from ui.theme import inject_css, progress_bar
 
-
 PAGE_ICON = (  # Tattva's exact tab icon (its cobalt ring-and-line mark), the same bytes as every member's, so the
                # family's tabs match
     "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ij"
