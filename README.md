@@ -6,7 +6,7 @@
 
 Market Breadth · Relative Breadth · Custom Breadth · A/D Line
 
-[![Version](https://img.shields.io/badge/version-3.6.4-2B5FD9)](CHANGELOG.md) [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)](requirements.txt) [![Streamlit](https://img.shields.io/badge/streamlit-1.52.2-FF4B4B)](requirements.txt) [![License](https://img.shields.io/badge/license-proprietary-6B7280)](LICENSE) [![Pragyam Family](https://img.shields.io/badge/pragyam-family-0F1217)](#the-pragyam-family)
+[![Version](https://img.shields.io/badge/version-3.7.0-2B5FD9)](CHANGELOG.md) [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)](requirements.txt) [![Streamlit](https://img.shields.io/badge/streamlit-1.52.2-FF4B4B)](requirements.txt) [![License](https://img.shields.io/badge/license-proprietary-6B7280)](LICENSE) [![Pragyam Family](https://img.shields.io/badge/pragyam-family-0F1217)](#the-pragyam-family)
 
 </div>
 
@@ -56,7 +56,9 @@ python cli.py --universe "India Market"                # the whole NSE main boar
 
 The first NSE ALL run reads five years of NSE's daily bhavcopies (about three minutes) into a store under
 `~/.cache/vyapti` (set `VYAPTI_CACHE` to move it); every later run reads it back in seconds and adds only
-the sessions since.
+the sessions since. On a server with no lasting disk (Streamlit Community Cloud), name a private repository
+in the app's secrets and the archive is kept there, month by month: a restart restores it in seconds and
+fetches only the sessions published since. See [Keeping the archive](docs/GUIDE.md#keeping-the-archive).
 
 Python 3.10+.
 
@@ -79,10 +81,11 @@ cli.py              the same reading as text or JSON, optional CSV
 logger_config.py    the family console (shared byte for byte with every member)
 breadth/            the engine, no UI: indicators, study (the record), narrative, pipeline,
                     universe (constituents, sectors, tickers), data (Yahoo download),
-                    bhavcopy (NSE's daily archive, for the whole market)
+                    bhavcopy (NSE's daily archive, for the whole market),
+                    remote (that archive's home in a private repository)
 ui/                 the family's UI layer (theme.css, theme.py, components.py, format.py),
                     verdict.py (the Read card's content), charts.py, tabs/ (one per page)
-tests/              97 offline tests (network mocked, synthetic market generator)
+tests/              102 offline tests (network mocked, synthetic market generator)
 docs/               the guide
 ```
 

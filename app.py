@@ -73,7 +73,7 @@ def import_project(stamp: float, modules=sys.modules, importer=None, lock=None):
 
 _STAMP = code_stamp()
 breadth = import_project(_STAMP)
-from breadth import build_analysis, history_start
+from breadth import build_analysis, history_start, remote
 from breadth import indicators as ind
 from breadth import universe as uv
 from breadth.data import WARMUP_CALENDAR_DAYS, download_market_data
@@ -112,6 +112,21 @@ PAGE_ICON = (  # Tattva's exact tab icon (its cobalt ring-and-line mark), the sa
     "QiLz48L3N2Zz4="
 )
 IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def configure_archive_home() -> None:
+    """Keep NSE's archive in a private repository when the app's secrets name one (as Nivesa keeps its
+    book): ``[storage] github_repo``, ``github_token``, optional ``path`` and ``branch``. Without them,
+    or the ``VYAPTI_STORE_*`` environment, the archive lives on this server's disk only."""
+    try:
+        sec = dict(st.secrets.get("storage", {}))
+    except Exception:  # noqa: BLE001 — no secrets file is the ordinary local case
+        sec = {}
+    remote.configure(repo=sec.get("github_repo"), token=sec.get("github_token"), path=sec.get("path"),
+                     branch=sec.get("branch"))
+
+
+configure_archive_home()
 
 
 # ══════════════════════════════════════════════════════════════════════════════

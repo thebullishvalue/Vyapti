@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.7.0] — 2026-12-14 — *The archive kept across restarts*
+### Added
+- **NSE's archive can live in a private repository**, as Nivesa keeps its book (`breadth/remote.py`).
+  Streamlit Community Cloud starts every redeploy and every wake from sleep on a fresh disk, so the whole
+  market's first run downloaded five years of bhavcopies and index files from NSE again, minutes each time.
+  With `[storage] github_repo` and `github_token` in the app's secrets (or `VYAPTI_STORE_REPO` /
+  `VYAPTI_STORE_TOKEN`), a fresh server restores the archive from the repository in seconds and asks NSE only
+  for the sessions published since the last save.
+- **Saved month by month, in the background.** The archive is kept as one file per month (about 1 MB), so a
+  day's save uploads only the current month, and a run never waits on GitHub. The first run on an empty
+  repository uploads the whole archive once.
+- **Nothing stored is replaced by less.** Each upload names the version it last saw; when another server saved
+  that month first, the two are merged (sessions are only added) and the merge is uploaded. An unreachable
+  repository leaves the run on the server's copy and NSE, and nothing is saved blind.
+- **The Data page says where the archive is kept**: on the server's disk only, or in which repository, when it
+  was last saved, and the last failure if there was one.
+
+---
+
 ## [3.6.4] — 2026-12-14 — *Alerts in the family's type and colours*
 ### Fixed
 - **An alert reads in the family's type.** Streamlit's alerts (an error, a warning, a note, a success) were

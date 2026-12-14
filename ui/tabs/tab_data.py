@@ -12,6 +12,7 @@ import re
 import pandas as pd
 import streamlit as st
 
+from breadth import remote
 from ui import format as fmt
 from ui.components import render_kpi_strip, render_note, render_section_header, render_table_panel
 
@@ -46,6 +47,21 @@ def display_table(table: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def archive_home_note(state: dict) -> str:
+    """Where NSE's archive is kept, so a slow first run after a restart is explained."""
+    if not state.get("kept"):
+        return ("NSE's archive is kept on this server's disk only, so a fresh server downloads it again. "
+                "Name a private repository under [storage] in the app's secrets to keep it there and "
+                "download only new sessions after a restart.")
+    where = f"{state['repo']}/{state['path']}"
+    if state.get("error"):
+        return (f"NSE's archive is kept in {where}, but the last exchange with it failed ({state['error']}). "
+                f"This run used the server's own copy; the next run tries again.")
+    saved = f", last saved {state['saved_at']:%d %b %H:%M}" if state.get("saved_at") is not None else ""
+    return (f"NSE's archive is kept in {where} ({state['months']:,} months{saved}): a restart restores it "
+            f"from there and fetches only the sessions published since.")
+
+
 def render(a, view: pd.DataFrame, tf: str) -> None:
     u, d = a.universe, a.data
     render_section_header(
@@ -70,6 +86,8 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
          "subtext": (d.benchmark_source or "the index level") if a.uses_index else "equal-weighted constituents",
          "color_class": "accent"},
     ], max_cols=4, key="data-coverage")
+    if u.loader == "nse_bhavcopy":
+        render_note(archive_home_note(remote.status()))
     if d.set_aside:
         render_note(f"{d.set_aside:,} company-sessions moved more than 35% against the exchange's previous close "
                     f"and are set aside as split, bonus or listing days: not counted, and not in any return.")

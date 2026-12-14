@@ -22,7 +22,9 @@ aside is reported.
 
 Two file formats: NSE's UDiFF layout from July 2024, the legacy ``cmDDMMMYYYYbhav`` before.
 Both are read into one shape. Fetched sessions are kept on disk in one columnar store, so the
-archive is downloaded once, extended by one file a day, and read back in a single read.
+archive is downloaded once, extended by one file a day, and read back in a single read. Where a
+private repository is configured (``breadth.remote``), that store survives a fresh disk: it is
+restored from the repository and each new month's sessions are saved back to it.
 """
 
 from __future__ import annotations
@@ -40,6 +42,8 @@ from pathlib import Path
 
 import pandas as pd
 import requests
+
+from breadth import remote
 
 UDIFF_FROM = dt.date(2024, 7, 8)            # first session NSE published in the UDiFF layout
 SERIES = ("EQ", "BE")
@@ -159,6 +163,7 @@ def _sync(start: dt.date, end: dt.date, *, store_name: str, holidays_name: str, 
     """
     today = today or dt.date.today()
     root = cache_dir()
+    remote.restore(root, store_name, holidays_name, sort_cols, text_cols)   # once per process; no-op unless kept
     holidays = _holidays(root, holidays_name)
     f = root / store_name
     store = pd.read_parquet(f) if f.exists() else pd.DataFrame(columns=["date", *sort_cols[1:]])
@@ -199,6 +204,8 @@ def _sync(start: dt.date, end: dt.date, *, store_name: str, holidays_name: str, 
     if new_holidays:
         with open(root / holidays_name, "a") as fh:
             fh.write("\n".join(new_holidays) + "\n")
+    if len(store):
+        remote.save(root, store_name, holidays_name, store, sort_cols, text_cols)   # in the background
     if not len(store):
         return store
     dates = store["date"]

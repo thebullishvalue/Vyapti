@@ -14,7 +14,7 @@ import sys
 
 import pandas as pd
 
-from breadth import run
+from breadth import remote, run
 from breadth.narrative import ZONE_LABEL
 from breadth.study import CROSSING_TEXT
 from breadth.universe import INDIA, UNIVERSE_KINDS, index_options
@@ -46,7 +46,11 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     index = args.index if len(index_options(args.universe)) > 1 else None
-    a = run(args.universe, index, args.asof - datetime.timedelta(days=args.days), args.asof, args.years)
+    remote.configure()                    # VYAPTI_STORE_REPO / _TOKEN: keep NSE's archive in that repository
+    try:
+        a = run(args.universe, index, args.asof - datetime.timedelta(days=args.days), args.asof, args.years)
+    finally:
+        remote.wait()                     # let a background save finish before the process exits
     if a is None:
         print("No usable sessions in the selected period.", file=sys.stderr)
         return 1

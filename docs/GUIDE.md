@@ -84,6 +84,46 @@ Sector breadth uses NSE industries, GICS/ICB sectors from Wikipedia, or the comm
 
 Caching: constituents 1 hour, prices 5 minutes; the NSE archive on disk, extended a session at a time. Failures are never cached.
 
+## Keeping the archive
+
+Streamlit Community Cloud keeps no files: every redeploy and every wake from sleep starts on a fresh disk, and
+the NSE archive would be downloaded again from the exchange (several minutes). As Nivesa keeps its book, Vyāpti
+can keep the archive in a **private GitHub repository**:
+
+- **On a fresh disk**, the first NSE run lists the repository's month files, downloads them (about 55 MB in
+  66 files for five years, read in parallel in seconds), and asks NSE only for the sessions published since the
+  last save.
+- **After a run that added sessions**, every month the repository holds fewer sessions of is uploaded in the
+  background (normally one file: the current month, about 1 MB), with the holiday list. A month's past
+  sessions never change, so the files that are already there stay as they are.
+- **Nothing stored is replaced by less.** Each upload names the version it last saw. If another server saved
+  that month first, the two are merged (sessions are only ever added) and the merge is uploaded.
+- **If the repository cannot be reached**, the run goes on with the server's own copy and NSE, and saves
+  nothing until it can read the repository again. The Data page says where the archive is kept.
+
+The repository holds `archive/sessions_v2/YYYY-MM.parquet` (equities), `archive/indices/YYYY-MM.parquet`
+(index closes) and a `holidays.txt` in each. The first run on an empty repository uploads the whole archive
+once, in the background.
+
+To set it up:
+
+1. Create an **empty private repository**, e.g. `vyapti-data`.
+2. Create a **fine-grained personal access token** with access to that repository only and the permission
+   *Contents: Read and write*.
+3. In the app's settings on Streamlit Community Cloud (*Secrets*), add:
+
+   ```toml
+   [storage]
+   github_repo  = "owner/vyapti-data"
+   github_token = "github_pat_…"
+   # path   = "archive"   # folder in the repository (default)
+   # branch = "main"      # default: the repository's default branch
+   ```
+
+Locally, `.streamlit/secrets.toml` (ignored by git) takes the same block, or set `VYAPTI_STORE_REPO`,
+`VYAPTI_STORE_TOKEN` (and optionally `VYAPTI_STORE_PATH`, `VYAPTI_STORE_BRANCH`), which the CLI also reads.
+Without these settings the archive lives on the server's disk only, as before.
+
 ## Aarambh Spreadsheet Correspondence
 
 | Spreadsheet Column | App Column | Formula |
