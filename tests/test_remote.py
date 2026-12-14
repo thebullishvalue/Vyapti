@@ -168,3 +168,24 @@ def test_settings_come_from_the_environment(monkeypatch):
     finally:
         monkeypatch.delenv("VYAPTI_STORE_REPO")
         remote.configure()
+
+
+def test_the_data_page_says_where_the_archive_is_kept_in_ist_and_in_months(gh, tmp_path, monkeypatch):
+    from ui.tabs.tab_data import archive_home_note
+
+    fresh_disk(monkeypatch, tmp_path / "a")
+    bc.load_archive(dt.date(2026, 11, 2), dt.date(2026, 11, 13), fetch=fake_nse([]), today=dt.date(2026, 11, 28))
+    remote.wait()
+    s = remote.status()
+    assert str(s["saved_at"].tz) == "Asia/Kolkata"                     # the app's clock, not the server's
+    note = archive_home_note(s)
+    assert "(1 month, last saved " in note and note.split("last saved ")[1].split(")")[0].endswith(" IST")
+
+    base = {"kept": True, "repo": "owner/vyapti-data", "path": "archive", "error": None, "saved_at": None}
+    assert "(62 months)" in archive_home_note({**base, "months": 62})
+    first = archive_home_note({**base, "months": 0})                   # the first save still on its way
+    assert "first time" in first and "0 month" not in first
+    utc = pd.Timestamp("2026-12-14 14:11", tz="UTC")
+    assert "last saved 14 Dec 19:41 IST" in archive_home_note({**base, "months": 3, "saved_at": utc})
+    bad = archive_home_note({**base, "months": 3, "error": "GitHub said <b>403</b>"})
+    assert "&lt;b&gt;403&lt;/b&gt;" in bad and "<b>" not in bad

@@ -52,6 +52,26 @@ def test_engine_stack_and_heatmap(analysis):
     assert list(frame.columns) and charts.sector_heatmap(frame).data
 
 
+
+def test_engine_stack_hovers_read_as_the_tables_do(analysis):
+    """Every Home hover is "Name: value": breadth to three decimals, the A/D ratio itself (not the log it
+    is drawn on) without Plotly's "Name : value", and the A/D line as a whole count with the minus."""
+    from breadth.study import events
+    from ui.theme import apply_default_hover
+    view = analysis.panel.tail(130)
+    fig = charts.engine_stack(view, analysis.price, "TEST", events(analysis.panel))
+    apply_default_hover(fig)                                   # as the page does: it must leave these alone
+    by = {t.name: t for t in fig.data}
+    for name in ("Relative Breadth", "Custom Breadth", "A/D Ratio", "A/D Ratio 10-session avg", "A/D Line",
+                 "A/D Line 50-session avg"):
+        assert by[name].hovertemplate == "%{fullData.name}: %{customdata[0]}<extra></extra>", name
+    last = view.iloc[-1]
+    assert by["Relative Breadth"].customdata[-1][0] == f"{last['Relative_Breadth']:.3f}"
+    assert by["A/D Ratio"].customdata[-1][0] == f"{last['AD_Ratio']:.2f}"
+    line = [c[0] for c in by["A/D Line"].customdata]
+    assert all("." not in c and "-" not in c for c in line)
+    assert line[-1] == f"{last['AD_Line']:,.0f}".replace("-", "\u2212")
+
 def test_page_tables(analysis):
     view = analysis.panel.tail(130)
     stats = tab_engine.window_stats(view)

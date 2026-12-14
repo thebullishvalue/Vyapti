@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.7.1] — 2026-12-14 — *The archive note and the Home hovers, to the family's standard*
+### Fixed
+- **The archive's last save reads in IST.** The Data page's note gave the time of the last save from the
+  server's clock with no zone: on Streamlit Community Cloud that is UTC, five and a half hours behind the IST
+  the footer prints. The save is stamped in IST and the note says so ("last saved 14 Dec 19:41 IST").
+- **The note counts its months.** "1 months" reads "1 month", and a repository whose first save is still on
+  its way says so rather than "(0 months)". The repository's name and a failure's text are escaped, as the
+  note is HTML.
+- **Every Home hover reads as the tables do.** The A/D ratio's two traces carried their own hover, so Plotly
+  wrote them "A/D Ratio : 0.35", with a space before the colon; they read "A/D Ratio: 0.35" as every other
+  trace does. Relative and Custom Breadth showed two decimals (0.48) where the tables, the verdict and the
+  Sectors hover give three (0.478), with the zones at 0.40, 0.46 and 0.50; they show three. The A/D line, a
+  count, showed "−1970.00"; it reads "−1,970", as in the Data table.
+
+---
+
 ## [3.7.0] — 2026-12-14 — *The archive kept across restarts*
 ### Added
 - **NSE's archive can live in a private repository**, as Nivesa keeps its book (`breadth/remote.py`).

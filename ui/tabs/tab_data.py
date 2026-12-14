@@ -8,6 +8,7 @@ Vyāpti — Data: the full daily record behind the read.
 from __future__ import annotations
 
 import re
+from html import escape
 
 import pandas as pd
 import streamlit as st
@@ -53,13 +54,21 @@ def archive_home_note(state: dict) -> str:
         return ("NSE's archive is kept on this server's disk only, so a fresh server downloads it again. "
                 "Name a private repository under [storage] in the app's secrets to keep it there and "
                 "download only new sessions after a restart.")
-    where = f"{state['repo']}/{state['path']}"
+    where = escape(f"{state['repo']}/{state['path']}")          # the note is HTML; these are the user's text
     if state.get("error"):
-        return (f"NSE's archive is kept in {where}, but the last exchange with it failed ({state['error']}). "
-                f"This run used the server's own copy; the next run tries again.")
-    saved = f", last saved {state['saved_at']:%d %b %H:%M}" if state.get("saved_at") is not None else ""
-    return (f"NSE's archive is kept in {where} ({state['months']:,} months{saved}): a restart restores it "
-            f"from there and fetches only the sessions published since.")
+        return (f"NSE's archive is kept in {where}, but the last exchange with it failed "
+                f"({escape(str(state['error']))}). This run used the server's own copy; the next run tries again.")
+    months = int(state.get("months") or 0)
+    if not months:          # an empty repository: this run's sessions are on their way there in the background
+        return (f"NSE's archive is kept in {where}, and this server's copy is being saved there for the first "
+                f"time: after that, a restart restores it from there and fetches only the sessions published since.")
+    saved = ""
+    if state.get("saved_at") is not None:
+        at = pd.Timestamp(state["saved_at"])
+        at = at.tz_convert("Asia/Kolkata") if at.tzinfo is not None else at
+        saved = f", last saved {at:%d %b %H:%M} IST"
+    return (f"NSE's archive is kept in {where} ({months:,} month{'' if months == 1 else 's'}{saved}): a restart "
+            f"restores it from there and fetches only the sessions published since.")
 
 
 def render(a, view: pd.DataFrame, tf: str) -> None:

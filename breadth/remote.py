@@ -336,7 +336,7 @@ def _push(st: GitHubStore, state: _State, store_name: str, shards: dict, holiday
                     break
                 except StoreConflict:
                     continue
-        state.error, state.saved_at = None, pd.Timestamp.now()
+        state.error, state.saved_at = None, pd.Timestamp.now(tz="Asia/Kolkata")   # read in IST, as the app's clock
         if shards:
             log.info(f"Archive saved ({kind}): {', '.join(shards)} to {st.repo}.")
     except StoreError as e:

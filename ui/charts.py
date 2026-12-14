@@ -32,6 +32,26 @@ def _hairlines(fig: go.Figure, heights: list[float]) -> None:
                       line=dict(color=grid_rgba(0.07), width=1))
 
 
+def _hover(values, fmt) -> dict:
+    """A hover in the family's own form ("Name: value", the value finished in Python), for a value the
+    default two-decimal hover would misstate: a breadth read to three decimals as every table and the
+    verdict read it, an A/D ratio drawn on a log axis, and the A/D line, which is a count."""
+    cd = [[fmt(float(v)).replace("-", "\u2212") if pd.notna(v) else "\u2014"] for v in values]
+    return dict(customdata=cd, hovertemplate="%{fullData.name}: %{customdata[0]}<extra></extra>")
+
+
+def _breadth(v: float) -> str:
+    return f"{v:.3f}"
+
+
+def _count(v: float) -> str:
+    return f"{v:,.0f}"
+
+
+def _ratio(v: float) -> str:
+    return f"{v:.2f}"
+
+
 def engine_stack(view: pd.DataFrame, price: pd.Series, price_label: str, events: dict) -> go.Figure:
     """Relative & Custom Breadth (index on the second axis) · Relative A/D Ratio · A/D ratio · A/D line."""
     x = view.index
@@ -45,9 +65,9 @@ def engine_stack(view: pd.DataFrame, price: pd.Series, price_label: str, events:
                                line=dict(color=chart_rgba("slate", 0.55), width=1.0)),
                   row=1, col=1, secondary_y=True)
     fig.add_trace(go.Scattergl(x=x, y=view["Custom_Breadth"], mode="lines", name="Custom Breadth",
-                               line=dict(color=info, width=1.1)), row=1, col=1, secondary_y=False)
+                               line=dict(color=info, width=1.1), **_hover(view["Custom_Breadth"], _breadth)), row=1, col=1, secondary_y=False)
     fig.add_trace(go.Scattergl(x=x, y=view["Relative_Breadth"], mode="lines", name="Relative Breadth",
-                               line=dict(color=accent, width=1.8)), row=1, col=1, secondary_y=False)
+                               line=dict(color=accent, width=1.8), **_hover(view["Relative_Breadth"], _breadth)), row=1, col=1, secondary_y=False)
     rb = view["Relative_Breadth"]
     for key, symbol, name in (("OS_IN", "triangle-down", "Turned oversold"),
                               ("OS_OUT", "triangle-up", "Climbed out of oversold")):
@@ -57,7 +77,7 @@ def engine_stack(view: pd.DataFrame, price: pd.Series, price_label: str, events:
         hit = flags.reindex(x).fillna(False).to_numpy(dtype=bool)
         if hit.any():
             fig.add_trace(go.Scatter(x=x[hit], y=rb[hit], mode="markers", name=name,
-                                     marker=dict(symbol=symbol, size=9, color=long_c)),
+                                     marker=dict(symbol=symbol, size=9, color=long_c), **_hover(rb[hit], _breadth)),
                           row=1, col=1, secondary_y=False)
 
     # Row 2 — Relative A/D Ratio (daily momentum of the A/D ratio).
@@ -69,19 +89,19 @@ def engine_stack(view: pd.DataFrame, price: pd.Series, price_label: str, events:
     # Row 3 — A/D ratio per session, on a log scale centred on 1.
     adr = view["AD_Ratio"].clip(lower=0.05)
     fig.add_trace(go.Bar(x=x, y=np.log10(adr), name="A/D Ratio", showlegend=False,
-                         customdata=view["AD_Ratio"], hovertemplate="%{customdata:.2f}",
+                         **_hover(view["AD_Ratio"], _ratio),           # the ratio itself, not its log
                          marker_color=[chart_rgba("emerald", 0.6) if v > 1 else chart_rgba("rose", 0.6)
                                        for v in adr]), row=3, col=1)
     fig.add_trace(go.Scattergl(x=x, y=np.log10(view["ADR_MA10"].clip(lower=0.05)), mode="lines",
-                               name="A/D Ratio 10-session avg", customdata=view["ADR_MA10"],
-                               hovertemplate="%{customdata:.2f}", line=dict(color=slate, width=1.2)),
+                               name="A/D Ratio 10-session avg", **_hover(view["ADR_MA10"], _ratio),
+                               line=dict(color=slate, width=1.2)),
                   row=3, col=1)
 
     # Row 4 — the A/D line against its 50-session average (the longer trend).
     fig.add_trace(go.Scattergl(x=x, y=view["AD_Line_MA50"], mode="lines", name="A/D Line 50-session avg",
-                               line=dict(color=slate, width=1.1, dash="dot")), row=4, col=1)
+                               line=dict(color=slate, width=1.1, dash="dot"), **_hover(view["AD_Line_MA50"], _count)), row=4, col=1)
     fig.add_trace(go.Scattergl(x=x, y=view["AD_Line"], mode="lines", name="A/D Line",
-                               line=dict(color=info, width=1.5)), row=4, col=1)
+                               line=dict(color=info, width=1.5), **_hover(view["AD_Line"], _count)), row=4, col=1)
 
     # Zone bands and lines — after the traces (Plotly skips subplots that are still empty).
     lo = min(0.30, float(np.nanmin(view[["Relative_Breadth", "Custom_Breadth"]].to_numpy())) - 0.02)
