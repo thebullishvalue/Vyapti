@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.8.2] — 2026-12-15 — *Oversold below 0.42, by choice*
+### Changed
+- **The oversold line is 0.42.** A deliberate trade: more episodes over a sharper edge. The zone, its crossings,
+  its record, the sector heatmap's green, the narrative, The Read and the chart's shade (and its line) all use
+  0.42; overbought stays above 0.50 and the midline at 0.46. What the trade costs, from 3.8.1's check: NSE ALL
+  oversold is +0.8 points a month above normal and 5 points more often up (+1.2 and 9 at 0.40), on 29 episodes
+  instead of 26; Neutral's record reads a little worse than normal. The guide records it under "Why 0.42".
+
+---
+
 ## [3.8.1] — 2026-12-15 — *Oversold back at 0.40, as the data says*
 ### Changed
 - **The oversold line is 0.40 again.** 3.8.0 moved it to 0.42; checked against the data, that weakens the one

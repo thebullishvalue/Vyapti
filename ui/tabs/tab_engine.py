@@ -11,7 +11,7 @@ The app's front door. Reading order — the family's house convention:
 
 The three-pane stack:
 
-  Row 1 · Relative & Custom Breadth, the oversold line at 0.40 (its green shade reaching 0.42) and the 0.50 line, the index on
+  Row 1 · Relative & Custom Breadth, zone lines at 0.42 and 0.50, the index on
           the second axis (dimmed: it is the reference, not a fifth claim)
   Row 2 · Relative A/D Ratio — day-to-day momentum of the A/D ratio
   Row 3 · A/D ratio per session, log scale, with its 10-session average
