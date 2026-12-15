@@ -46,7 +46,8 @@ def test_engine_stack_and_heatmap(analysis):
     view = analysis.panel.tail(130)
     fig = charts.engine_stack(view, analysis.price, "TEST", events(analysis.panel))
     names = {t.name for t in fig.data}
-    assert {"Relative Breadth", "Custom Breadth", "TEST", "A/D Line"} <= names
+    assert {"Relative Breadth", "Custom Breadth", "TEST", "A/D Ratio"} <= names
+    assert not {"A/D Line", "A/D Line 50-session avg"} & names              # the A/D line is not drawn
     assert any(s.y0 == 0.40 or s.y1 == 0.40 for s in fig.layout.shapes)   # oversold band drawn
     frame = tab_sectors.heatmap_frame(analysis, view.index[0], view.index[-1])
     assert list(frame.columns) and charts.sector_heatmap(frame).data
@@ -55,22 +56,18 @@ def test_engine_stack_and_heatmap(analysis):
 
 def test_engine_stack_hovers_read_as_the_tables_do(analysis):
     """Every Home hover is "Name: value": breadth to three decimals, the A/D ratio itself (not the log it
-    is drawn on) without Plotly's "Name : value", and the A/D line as a whole count with the minus."""
+    is drawn on) without Plotly's "Name : value"."""
     from breadth.study import events
     from ui.theme import apply_default_hover
     view = analysis.panel.tail(130)
     fig = charts.engine_stack(view, analysis.price, "TEST", events(analysis.panel))
     apply_default_hover(fig)                                   # as the page does: it must leave these alone
     by = {t.name: t for t in fig.data}
-    for name in ("Relative Breadth", "Custom Breadth", "A/D Ratio", "A/D Ratio 10-session avg", "A/D Line",
-                 "A/D Line 50-session avg"):
+    for name in ("Relative Breadth", "Custom Breadth", "A/D Ratio", "A/D Ratio 10-session avg"):
         assert by[name].hovertemplate == "%{fullData.name}: %{customdata[0]}<extra></extra>", name
     last = view.iloc[-1]
     assert by["Relative Breadth"].customdata[-1][0] == f"{last['Relative_Breadth']:.3f}"
     assert by["A/D Ratio"].customdata[-1][0] == f"{last['AD_Ratio']:.2f}"
-    line = [c[0] for c in by["A/D Line"].customdata]
-    assert all("." not in c and "-" not in c for c in line)
-    assert line[-1] == f"{last['AD_Line']:,.0f}".replace("-", "\u2212")
 
 def test_page_tables(analysis):
     view = analysis.panel.tail(130)

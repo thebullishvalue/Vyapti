@@ -9,13 +9,15 @@ The app's front door. Reading order — the family's house convention:
   4 DETAIL  what the read is made of    The Reading
   5 EVENTS  what it has done            Crossing Log
 
-The four-pane stack:
+The three-pane stack:
 
   Row 1 · Relative & Custom Breadth, zone lines at 0.40 and 0.50, the index on
           the second axis (dimmed: it is the reference, not a fifth claim)
   Row 2 · Relative A/D Ratio — day-to-day momentum of the A/D ratio
   Row 3 · A/D ratio per session, log scale, with its 10-session average
-  Row 4 · A/D line against its 50-session average — the longer trend
+
+The A/D line is not drawn: its trend (above or below its 50-session average) is read in The Read
+and The Reading, and its daily value is on the Data page.
 """
 
 from __future__ import annotations
@@ -97,8 +99,8 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
     render_section_header(
         "Breadth Oscillators",
         f"Relative Breadth (the instrument) and Custom Breadth, with {a.index_name} on the second axis; "
-        f"below them the Relative A/D Ratio, the A/D ratio of each session and the A/D line against its "
-        f"50-session average. Green marks the oversold zone and its crossings.",
+        f"below them the Relative A/D Ratio and the A/D ratio of each session. Green marks the oversold zone "
+        f"and its crossings.",
         icon="activity",
     )
     label = a.index_name if a.uses_index else "EW basket"

@@ -34,7 +34,7 @@ Each session, every constituent that traded is counted as advancing, declining o
 | Custom Breadth | EMA of A/(A+D), `C = 2/(10+1)`, seeded with the first 10-session SMA | Fast breadth line |
 | Relative Breadth | `(Z + Custom Breadth) / 2`, Z = mean of its 2, 3, 5, 8, 13, 21-session SMAs | **Zone:** oversold < 0.40, overbought > 0.50 |
 | Relative A/D Ratio | `(d + mean(SMA₂(d), SMA₃(d), SMA₅(d))) / 2`, d = daily change in A/D Ratio | Momentum confirmation (3-session average sign) |
-| A/D Line | Cumulative net advances | Longer trend: above or below its 50-session average |
+| A/D Line | Cumulative net advances | Longer trend: above or below its 50-session average. Read in the evidence rows and listed on the Data page; not drawn on the oscillator chart |
 
 **Direction** is *improving* when Custom Breadth is above Relative Breadth and *deteriorating* when below. A gap of at least 0.005 is needed to flip it, so a tiny crossing doesn't flicker the reading.
 

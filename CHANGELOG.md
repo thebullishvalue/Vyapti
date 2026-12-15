@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.7.2] — 2026-12-15 — *The oscillator chart without the A/D line*
+### Changed
+- **Breadth Oscillators draws three panes, not four.** The A/D line pane (the line against its 50-session
+  average) is gone from the chart. What is left is Relative & Custom Breadth with the index, the Relative
+  A/D Ratio and the A/D ratio, which get the room it took. The A/D line itself is still worked out: the
+  breadth trend in The Read and The Reading is taken from it, and the Data page lists it session by session.
+
+---
+
 ## [3.7.1] — 2026-12-14 — *The archive note and the Home hovers, to the family's standard*
 ### Fixed
 - **The archive's last save reads in IST.** The Data page's note gave the time of the last save from the

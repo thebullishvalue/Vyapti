@@ -21,7 +21,7 @@ from plotly.subplots import make_subplots
 from breadth.indicators import MIDLINE, OVERBOUGHT, OVERSOLD, zone_of
 from ui.theme import chart_color, chart_layout, chart_rgba, grid_rgba, style_axes, style_secondary_axis
 
-ROWS = [0.42, 0.18, 0.18, 0.22]
+ROWS = [0.54, 0.23, 0.23]
 
 
 def _hairlines(fig: go.Figure, heights: list[float]) -> None:
@@ -35,7 +35,7 @@ def _hairlines(fig: go.Figure, heights: list[float]) -> None:
 def _hover(values, fmt) -> dict:
     """A hover in the family's own form ("Name: value", the value finished in Python), for a value the
     default two-decimal hover would misstate: a breadth read to three decimals as every table and the
-    verdict read it, an A/D ratio drawn on a log axis, and the A/D line, which is a count."""
+    verdict read it, and an A/D ratio drawn on a log axis."""
     cd = [[fmt(float(v)).replace("-", "\u2212") if pd.notna(v) else "\u2014"] for v in values]
     return dict(customdata=cd, hovertemplate="%{fullData.name}: %{customdata[0]}<extra></extra>")
 
@@ -44,21 +44,17 @@ def _breadth(v: float) -> str:
     return f"{v:.3f}"
 
 
-def _count(v: float) -> str:
-    return f"{v:,.0f}"
-
-
 def _ratio(v: float) -> str:
     return f"{v:.2f}"
 
 
 def engine_stack(view: pd.DataFrame, price: pd.Series, price_label: str, events: dict) -> go.Figure:
-    """Relative & Custom Breadth (index on the second axis) · Relative A/D Ratio · A/D ratio · A/D line."""
+    """Relative & Custom Breadth (index on the second axis) · Relative A/D Ratio · A/D ratio."""
     x = view.index
     accent, info, slate = chart_color("accent"), chart_color("cyan"), chart_color("slate")
     long_c = chart_color("emerald")
-    fig = make_subplots(rows=4, cols=1, shared_xaxes=True, vertical_spacing=0.035, row_heights=ROWS,
-                        specs=[[{"secondary_y": True}], [{}], [{}], [{}]])
+    fig = make_subplots(rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.04, row_heights=ROWS,
+                        specs=[[{"secondary_y": True}], [{}], [{}]])
 
     # Row 1 — the instrument, with the index as its reference.
     fig.add_trace(go.Scattergl(x=x, y=price.reindex(x), mode="lines", name=price_label,
@@ -97,12 +93,6 @@ def engine_stack(view: pd.DataFrame, price: pd.Series, price_label: str, events:
                                line=dict(color=slate, width=1.2)),
                   row=3, col=1)
 
-    # Row 4 — the A/D line against its 50-session average (the longer trend).
-    fig.add_trace(go.Scattergl(x=x, y=view["AD_Line_MA50"], mode="lines", name="A/D Line 50-session avg",
-                               line=dict(color=slate, width=1.1, dash="dot"), **_hover(view["AD_Line_MA50"], _count)), row=4, col=1)
-    fig.add_trace(go.Scattergl(x=x, y=view["AD_Line"], mode="lines", name="A/D Line",
-                               line=dict(color=info, width=1.5), **_hover(view["AD_Line"], _count)), row=4, col=1)
-
     # Zone bands and lines — after the traces (Plotly skips subplots that are still empty).
     lo = min(0.30, float(np.nanmin(view[["Relative_Breadth", "Custom_Breadth"]].to_numpy())) - 0.02)
     hi = max(0.62, float(np.nanmax(view[["Relative_Breadth", "Custom_Breadth"]].to_numpy())) + 0.02)
@@ -116,7 +106,7 @@ def engine_stack(view: pd.DataFrame, price: pd.Series, price_label: str, events:
     fig.add_hline(y=0, line_color=grid_rgba(0.11), line_width=1, row=2, col=1)
     fig.add_hline(y=0, line_color=grid_rgba(0.11), line_width=1, row=3, col=1)
 
-    fig.update_layout(**chart_layout(height=860, show_legend=True), bargap=0.15)
+    fig.update_layout(**chart_layout(height=700, show_legend=True), bargap=0.15)
     style_axes(fig, y_title="Breadth", y_range=[lo, hi], row=1, col=1, secondary_y=False)
     style_secondary_axis(fig, title=price_label, tickformat=",.0f", row=1, col=1)
     fig.update_yaxes(autorange=True, row=1, col=1, secondary_y=True)
@@ -124,7 +114,6 @@ def engine_stack(view: pd.DataFrame, price: pd.Series, price_label: str, events:
     ticks = [0.1, 0.25, 0.5, 1, 2, 4, 10]
     style_axes(fig, y_title="A/D Ratio", row=3, col=1)
     fig.update_yaxes(tickvals=np.log10(ticks), ticktext=[f"{t:g}" for t in ticks], row=3, col=1)
-    style_axes(fig, y_title="A/D Line", row=4, col=1)
     _hairlines(fig, ROWS)
     return fig
 
