@@ -23,6 +23,10 @@ from ui.theme import chart_color, chart_layout, chart_rgba, grid_rgba, style_axe
 
 ROWS = [0.54, 0.23, 0.23]
 
+#: Where the oscillator chart's green shade (and its edge line) ends. Only the drawing: the oversold
+#: zone (OVERSOLD, 0.40), its crossings and its record are unchanged.
+OVERSOLD_SHADE = 0.42
+
 
 def _hairlines(fig: go.Figure, heights: list[float]) -> None:
     cum = 1.0
@@ -96,9 +100,9 @@ def engine_stack(view: pd.DataFrame, price: pd.Series, price_label: str, events:
     # Zone bands and lines — after the traces (Plotly skips subplots that are still empty).
     lo = min(0.30, float(np.nanmin(view[["Relative_Breadth", "Custom_Breadth"]].to_numpy())) - 0.02)
     hi = max(0.62, float(np.nanmax(view[["Relative_Breadth", "Custom_Breadth"]].to_numpy())) + 0.02)
-    fig.add_hrect(y0=lo, y1=OVERSOLD, fillcolor=chart_rgba("emerald", 0.08), line_width=0, layer="below",
+    fig.add_hrect(y0=lo, y1=OVERSOLD_SHADE, fillcolor=chart_rgba("emerald", 0.08), line_width=0, layer="below",
                   row=1, col=1, secondary_y=False)
-    fig.add_hline(y=OVERSOLD, line_color=chart_rgba("emerald", 0.55), line_width=1, row=1, col=1,
+    fig.add_hline(y=OVERSOLD_SHADE, line_color=chart_rgba("emerald", 0.55), line_width=1, row=1, col=1,
                   secondary_y=False)
     fig.add_hline(y=OVERBOUGHT, line_color=chart_rgba("slate", 0.55), line_width=1, line_dash="dot",
                   row=1, col=1, secondary_y=False)

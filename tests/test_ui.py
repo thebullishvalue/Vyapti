@@ -48,7 +48,7 @@ def test_engine_stack_and_heatmap(analysis):
     names = {t.name for t in fig.data}
     assert {"Relative Breadth", "Custom Breadth", "TEST", "A/D Ratio"} <= names
     assert not {"A/D Line", "A/D Line 50-session avg"} & names              # the A/D line is not drawn
-    assert any(s.y0 == 0.40 or s.y1 == 0.40 for s in fig.layout.shapes)   # oversold band drawn
+    assert any(s.y1 == 0.42 and s.type == "rect" for s in fig.layout.shapes)  # the green shade, to 0.42
     frame = tab_sectors.heatmap_frame(analysis, view.index[0], view.index[-1])
     assert list(frame.columns) and charts.sector_heatmap(frame).data
 

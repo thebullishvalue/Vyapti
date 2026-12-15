@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.7.5] — 2026-12-15 — *The green shade to 0.42*
+### Changed
+- **The oscillator chart's green shade reaches 0.42.** The shade under Relative and Custom Breadth, and its
+  edge line, are drawn up to 0.42 instead of 0.40. The oversold zone itself is unchanged: readings, crossings,
+  the record and the sector heatmap still use 0.40.
+
+---
+
 ## [3.7.4] — 2026-12-15 — *One input set*
 ### Fixed
 - **One input set across the family.** Each app styled only the inputs it used, and any other input fell to
