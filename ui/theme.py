@@ -349,10 +349,15 @@ def grid_rgba(alpha: float = 1.0) -> str:
 #:     chart_layout(), which is the only place that knows which theme is on.
 #: It now sits BELOW the plot, right-aligned: clear of the toolbar, clear of
 #: the y-axis, and reading as a caption to the chart rather than a header.
+#: It stands on the figure's bottom edge (``yref="container"``), not at a
+#: distance under the axis: Plotly then keeps room for the legend as it is drawn
+#: at that width, so a legend that wraps to two or three rows on a phone takes
+#: its rows from the plot instead of being pushed up over it (see chart_layout).
 PLOTLY_LEGEND = dict(
     orientation="h",
-    yanchor="top",
-    y=-0.16,
+    yref="container",
+    yanchor="bottom",
+    y=0,
     xanchor="right",
     x=1,
     font=dict(size=10, family="JetBrains Mono, monospace"),
@@ -364,6 +369,9 @@ PLOTLY_LEGEND = dict(
 #: t=20 this used to be clipped every legended chart in the app while wasting
 #: the same 20px on every chart without one.
 PLOTLY_MARGIN = dict(t=28, l=60, r=24, b=38)
+#: Axis to legend, in px: the bottom margin of a legended chart. Plotly adds the
+#: legend's own drawn height under it, whatever the width wraps it to.
+LEGEND_GAP = 30
 
 # ── The one Plotly config, passed to EVERY st.plotly_chart in the app ────────
 # This existed as PLOTLY_MODEBAR and was never wired to a single call site, so
@@ -414,24 +422,21 @@ def chart_layout(
     # Legended charts need headroom for the legend anchored above the plot
     # area; unlegended ones should not pay for it.
     _margin = dict(PLOTLY_MARGIN)
-    _legend_y = PLOTLY_LEGEND["y"]
     if show_legend:
-        _margin["b"] = 58        # the legend now sits under the x-axis
-        # Anchor the legend a fixed number of PIXELS below the axis, not a
-        # fixed fraction of it. Plotly measures legend `y` in paper units
-        # against the PLOT AREA, so the -0.16 this used to be is 58px on a
-        # 360px chart and 121px on a 760px one — i.e. on every tall figure the
-        # legend rendered below the bottom margin and was clipped by the
-        # figure's own edge. That is the cut-off legend on the three-pane mood
-        # stack. 30px sits inside the 58px gutter at any height.
-        _plot_h = max(height - _margin["t"] - _margin["b"], 1)
-        _legend_y = -(30.0 / _plot_h)
+        # The legend stands on the figure's bottom edge and Plotly adds its drawn
+        # height to this margin, so `b` is only the strip between the axis and
+        # the legend: the dates, then the legend's first row, as before.
+        # It used to be placed under the axis in a fixed 58px gutter, which
+        # holds one row. A legend that wrapped (a phone, or a turn to landscape)
+        # did not fit; Plotly pulled it back inside the figure, over the lowest
+        # pane and its dates, and after a turn kept the margin of the old width.
+        _margin["b"] = LEGEND_GAP
     else:
         _margin["t"] = 12
     base = dict(
         height=height,
         showlegend=show_legend,
-        legend=({**PLOTLY_LEGEND, "y": _legend_y,
+        legend=({**PLOTLY_LEGEND,
                  "font": {**PLOTLY_LEGEND["font"], "color": ct["font_color"]}}
                 if show_legend else None),
         # PAINT THE CANVAS, never leave it transparent.
@@ -508,25 +513,14 @@ def style_axes(fig, y_title: str = "", x_title: str = "", y_range=None, row=None
         ykw["secondary_y"] = secondary_y
 
     ct = _chart_theme()
-    # A bottom legend sits a fixed 30px under the axis, which is exactly where
-    # an x-axis title goes: with both, the title ran through the legend's first
-    # row (the Analogs backtest, measured at tablet width). The title keeps its
-    # place; the legend and the bottom margin move down by one title line.
-    _leg_y = fig.layout.legend.y
-    if (x_title and row is None and fig.layout.showlegend is not False
-            and _leg_y is not None and _leg_y < 0 and fig.layout.height
-            and (fig.layout.margin.b or 0) == 58):   # chart_layout's legend gutter; once
-        _t, _b = (fig.layout.margin.t or 0), (fig.layout.margin.b or 0)
-        _offset_px = -_leg_y * max(fig.layout.height - _t - _b, 1) + 20
-        fig.update_layout(margin_b=_b + 20,
-                          legend_y=-(_offset_px / max(fig.layout.height - _t - _b - 20, 1)))
     fig.update_xaxes(
         showgrid=True,
         gridcolor=ct["grid"],
         gridwidth=0.5,
         zeroline=False,
         linecolor=ct["axis_line"],
-        title_text=x_title,
+        title_text=x_title or None,     # none, not "": Plotly keeps ~40px under the axis for any
+                                        # title but its own default, an empty one too
         title_font=dict(**_AXIS_TITLE_FONT, color=ct["tick"]),
         tickfont=dict(**_AXIS_TICK_FONT, color=ct["tick"]),
         # Crosshair. It was rendering as a hard white rule across the plot,
