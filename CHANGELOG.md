@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.7.3] — 2026-12-15 — *The help mark at the label's scale*
+### Fixed
+- **The help mark at the label's scale.** Streamlit draws the (?) that a `help=` puts beside a control's label
+  at 16px: a 13px ring beside the family's 9-10px uppercase labels, more than twice their capitals and the
+  largest thing in a rail of quiet labels (Vyāpti's Judge against and As of showed it). It is drawn at 12px,
+  the size of the family's own (?) on a metric card, centred on the label's line.
+
+---
+
 ## [3.7.2] — 2026-12-15 — *The oscillator chart without the A/D line*
 ### Changed
 - **Breadth Oscillators draws three panes, not four.** The A/D line pane (the line against its 50-session
