@@ -70,8 +70,8 @@ def test_ad_ratio_when_nothing_declines():
     assert osc["Custom_Breadth"].dropna().eq(1.0).all()
 
 
-@pytest.mark.parametrize("rb,zone", [(0.35, "OVERSOLD"), (0.40, "NEUTRAL"), (0.45, "NEUTRAL"), (0.50, "NEUTRAL"),
-                                     (0.55, "OVERBOUGHT"), (np.nan, "N/A")])
+@pytest.mark.parametrize("rb,zone", [(0.35, "OVERSOLD"), (0.41, "OVERSOLD"), (0.42, "NEUTRAL"), (0.45, "NEUTRAL"),
+                                     (0.50, "NEUTRAL"), (0.55, "OVERBOUGHT"), (np.nan, "N/A")])
 def test_zone_of(rb, zone):
     assert ind.zone_of(rb) == zone
 
@@ -83,8 +83,8 @@ def _osc(rb, cb=None, rel=None):
 
 
 def test_classify_zone_runs_direction_band_and_momentum():
-    rb = [0.45, 0.39, 0.38, 0.41, 0.52, 0.53]
-    cb = [0.46, 0.40, 0.383, 0.44, 0.50, 0.53]      # gaps: +.01, +.01, +.003, +.03, -.02, 0
+    rb = [0.45, 0.39, 0.38, 0.43, 0.52, 0.53]
+    cb = [0.46, 0.40, 0.383, 0.46, 0.50, 0.53]      # gaps: +.01, +.01, +.003, +.03, -.02, 0
     out = ind.classify(_osc(rb, cb, rel=[1, 1, 1, -5, -5, -5]))
     assert list(out["Zone"]) == ["NEUTRAL", "OVERSOLD", "OVERSOLD", "NEUTRAL", "OVERBOUGHT", "OVERBOUGHT"]
     assert list(out["Days_In_Zone"]) == [1, 1, 2, 1, 1, 2]
@@ -95,7 +95,7 @@ def test_classify_zone_runs_direction_band_and_momentum():
 
 
 def test_crossings():
-    p = ind.classify(_osc([0.45, 0.39, 0.38, 0.41, 0.52, 0.48]))
+    p = ind.classify(_osc([0.45, 0.39, 0.38, 0.43, 0.52, 0.48]))
     c = {k: list(np.flatnonzero(v.to_numpy())) for k, v in ind.crossings(p).items()}
     assert c == {"OS_IN": [1], "OS_OUT": [3], "OB_IN": [4], "OB_OUT": [5]}
 

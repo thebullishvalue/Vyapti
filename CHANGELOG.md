@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.8.0] — 2026-12-15 — *Oversold below 0.42*
+### Changed
+- **The oversold line is 0.42, not 0.40.** Relative Breadth below 0.42 is oversold: the zone, its sessions and
+  episodes, the turned-oversold and climbed-out crossings, the record of what the zone has meant, the sector
+  heatmap's green, the narrative, The Read and the chart's shade all move to it. Overbought stays above 0.50;
+  the midline stays at 0.46, still halfway between the two.
+- **What it does to the record** (five years, 15 Dec 2026). NSE ALL: oversold on 17% of sessions instead of
+  10% (29 episodes instead of 26), followed by +1.7% a month later, 63% up (was +2.0%, 67%), against +0.9%,
+  60% for any month. NIFTY 500: 9% of sessions instead of 5% (27 episodes instead of 20), +2.1%, 66% up (was
+  +2.6%, 69%). Neutral loses its best sessions to oversold, so its record now reads worse than normal in both
+  (it read about normal).
+- The 3.7.5 drawing-only shade is folded in: the shade is the zone again.
+
+---
+
 ## [3.7.5] — 2026-12-15 — *The green shade to 0.42*
 ### Changed
 - **The oscillator chart's green shade reaches 0.42.** The shade under Relative and Custom Breadth, and its
