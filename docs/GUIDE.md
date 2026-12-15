@@ -32,7 +32,7 @@ Each session, every constituent that traded is counted as advancing, declining o
 |---|---|---|
 | A/D Ratio | A / D (A when D = 0) | Today's session |
 | Custom Breadth | EMA of A/(A+D), `C = 2/(10+1)`, seeded with the first 10-session SMA | Fast breadth line |
-| Relative Breadth | `(Z + Custom Breadth) / 2`, Z = mean of its 2, 3, 5, 8, 13, 21-session SMAs | **Zone:** oversold < 0.42, overbought > 0.50 |
+| Relative Breadth | `(Z + Custom Breadth) / 2`, Z = mean of its 2, 3, 5, 8, 13, 21-session SMAs | **Zone:** oversold < 0.40, overbought > 0.50 |
 | Relative A/D Ratio | `(d + mean(SMA₂(d), SMA₃(d), SMA₅(d))) / 2`, d = daily change in A/D Ratio | Momentum confirmation (3-session average sign) |
 | A/D Line | Cumulative net advances | Longer trend: above or below its 50-session average. Read in the evidence rows and listed on the Data page; not drawn on the oscillator chart |
 
@@ -43,7 +43,7 @@ Colours: **green** = oversold (and positive momentum), **red** = negative moment
 ## How "What It Has Meant" Is Worked Out
 
 - **Zones:** every session in the history is grouped by its zone, and the index's return over the next 21 and 63 sessions is measured.
-- **Crossings:** measured from the day Relative Breadth crossed 0.42 or 0.50. A repeat crossing within 10 sessions isn't counted again.
+- **Crossings:** measured from the day Relative Breadth crossed 0.40 or 0.50. A repeat crossing within 10 sessions isn't counted again.
 - **Sample size** is stated in *separate episodes*: zone stretches less than 10 sessions apart count as one. Sessions inside one episode aren't independent evidence.
 - **Enough evidence:** a zone needs at least 5 episodes *and* at least 20 sessions with a month of follow-through; a crossing needs at least 8 past occurrences. Otherwise the page says "too few cases" and quotes no percentage. (A handful of sessions cannot carry one: 3 of 9 reads as "33%".)
 - **Verdict** compares the one-month figures with all sessions in the same history. The average move *leans* once it differs by 0.5 points, and the hit rate once it differs by 3 points.
@@ -60,8 +60,16 @@ Colours: **green** = oversold (and positive momentum), **red** = negative moment
 v2.0 surrounded the oscillators with a composite Health Score, McClellan, TRIN, % above moving averages, new highs/lows and a signal table. Checked against five years of NIFTY 500 and S&P 500 data:
 
 - **The Health Score's labels were contradicted by its own evidence.** "Washout" (shown red) was followed by the *best* month in both markets (+4.0% / +5.2%, 82–83% up). "Healthy" (shown green) was among the worst. Removed.
-- **The Relative Breadth oversold zone holds up in both markets.** Oversold sessions (below 0.40, the line then; it is 0.42 from v3.8.0): NIFTY 500 +2.3% one month later (68% up), S&P 500 +3.4% (77% up), against about +1.1% (62–66%) normally. The system is built on this.
+- **The Relative Breadth oversold zone holds up in both markets.** Oversold sessions: NIFTY 500 +2.3% one month later (68% up), S&P 500 +3.4% (77% up), against about +1.1% (62–66%) normally. The system is built on this.
 - **Overbought is not a sell signal.** Overbought sessions and crossings performed about like any other time. Relative Breadth was above 0.50 on 50% (NIFTY 500) to 67% (S&P 500) of sessions, so the 0.50 line is crossed 10 or more times a year. The page says so rather than treating every crossing as news.
+- **Why 0.40 and not 0.42** *(checked Dec 2026)*. Moving the oversold line to 0.42 was tried in v3.8.0 and taken
+  back. The extra sessions it adds, Relative Breadth between 0.40 and 0.42, were followed by an ordinary month
+  in NSE ALL (+0.2 points of average, 2 points less often up) and the S&P 500, so they thinned the zone's
+  edge: NSE ALL oversold went from +1.2 points and 9 points more often up to +0.8 and 5. In the later half of
+  ten years, 0.40 beat 0.42 in all four markets checked (NSE ALL, NIFTY 500, NIFTY 50, S&P 500). Neutral's
+  record also turned "worse than normal" from the move alone. A deeper line (0.38) looks stronger still in NSE
+  ALL, but on half the episodes; picking the best line from a sweep would fit the past, not find a rule. The
+  chart's green shade reaches 0.42 as a drawing only.
 - **Short-term direction flips every 4–5 sessions,** so it is commentary, not the headline.
 - The other v2.0 indicators either duplicated the oscillators (McClellan is also an EMA spread of net advances) or added jargon without changing the reading. They were removed. The zone is the headline, and the remaining reads support it.
 

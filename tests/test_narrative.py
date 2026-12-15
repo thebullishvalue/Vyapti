@@ -6,7 +6,7 @@ from breadth import narrative, study
 def view(rb, cb, rel=0.1, zone=None, days=3, trend="RISING", adv=300, dec=200):
     n = 30
     idx = pd.bdate_range("2026-01-01", periods=n)
-    z = zone or ("OVERSOLD" if rb < 0.42 else "OVERBOUGHT" if rb > 0.50 else "NEUTRAL")
+    z = zone or ("OVERSOLD" if rb < 0.40 else "OVERBOUGHT" if rb > 0.50 else "NEUTRAL")
     return pd.DataFrame({
         "Relative_Breadth": [0.45] * (n - days) + [rb] * days, "Custom_Breadth": cb, "Rel_AD_Ratio": rel,
         "Zone": z, "Days_In_Zone": days, "Direction": "IMPROVING" if cb > rb else "DETERIORATING",
@@ -28,12 +28,12 @@ def text(paras):
 def test_oversold_no_turn():
     v = view(0.37, 0.35, rel=-0.2)
     t = text(narrative.reading(v, v, ZEV, [("OS_IN", 2)], "Stocks"))
-    assert "below the 0.42 oversold line for 3 sessions" in t
+    assert "below the 0.40 oversold line for 3 sessions" in t
     assert "deteriorating, and daily momentum confirms it" in t
     assert "no sign of a turn yet" in t
     assert "breadth turned oversold (2 sessions ago)" in t
     w = narrative.watch(v, CEV, BASE, "IDX")
-    assert "rising 0.050 to get back above 0.42" in w[1] and "Of the 20 past times" in w[1]
+    assert "rising 0.030 to get back above 0.40" in w[1] and "Of the 20 past times" in w[1]
 
 
 def test_overbought_common_note_and_fade():
@@ -44,12 +44,12 @@ def test_overbought_common_note_and_fade():
 
 
 def test_neutral_after_oversold_exit():
-    v = view(0.44, 0.46, rel=0.2, trend="FALLING")
+    v = view(0.42, 0.44, rel=0.2, trend="FALLING")
     t = text(narrative.reading(v, v, ZEV, [("OS_OUT", 0), ("OS_IN", 6)], "Stocks"))
     assert "turned oversold (6 sessions ago), then climbed out of oversold (in the latest session)" in t
     assert "move out of oversold is holding" in t and "trend is **falling**" in t
     w = narrative.watch(v, CEV, BASE, "IDX")
-    assert "0.020 decline" in w[0] and "0.060 rise" in w[1]
+    assert "0.020 decline" in w[0] and "0.080 rise" in w[1]
 
 
 def test_percentile_wording():

@@ -20,7 +20,7 @@ from .data import normalize_index
 
 EMA_PERIOD = 10
 FIB_PERIODS = (2, 3, 5, 8, 13, 21)
-OVERSOLD, OVERBOUGHT, MIDLINE = 0.42, 0.50, 0.46
+OVERSOLD, OVERBOUGHT, MIDLINE = 0.40, 0.50, 0.46
 DIRECTION_BAND = 0.005      # Custom vs Relative Breadth gap needed to flip direction
 TREND_MA = 50               # A/D line moving average for the breadth trend
 MAX_GAP = 2

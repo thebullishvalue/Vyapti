@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.8.1] — 2026-12-15 — *Oversold back at 0.40, as the data says*
+### Changed
+- **The oversold line is 0.40 again.** 3.8.0 moved it to 0.42; checked against the data, that weakens the one
+  signal the system is built on. The sessions it adds (Relative Breadth 0.40–0.42) were followed by an ordinary
+  month in NSE ALL (+0.2 points against any month, 2 points less often up) and the S&P 500 (+0.2, 5 points less
+  often up), so the zone's edge thinned: NSE ALL oversold fell from +1.2 points of average and 9 points of hit
+  rate above normal to +0.8 and 5; S&P 500 (ten years) from +1.9 and 4 to +1.2 and 1. Split in halves, 0.40
+  beat 0.42 in the later half in all four markets checked (NSE ALL, NIFTY 500, NIFTY 50, S&P 500), and in both
+  halves of NSE ALL. The move also turned Neutral's record "worse than normal" by moving its better sessions
+  out, not because anything about Neutral changed.
+- **Not tuned further.** 0.38 reads stronger still in NSE ALL (+1.9 points, 20 points more often up) but on 18
+  episodes; the best line out of a sweep fits the past. 0.40 is the Aarambh line and holds up across markets.
+- **The chart keeps the green shade to 0.42** (as 3.7.5), now with the solid oversold line at 0.40 inside it, so
+  the zone's edge is where the zone is.
+
+---
+
 ## [3.8.0] — 2026-12-15 — *Oversold below 0.42*
 ### Changed
 - **The oversold line is 0.42, not 0.40.** Relative Breadth below 0.42 is oversold: the zone, its sessions and
