@@ -19,7 +19,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from breadth.indicators import MIDLINE, OVERBOUGHT, OVERSOLD, zone_of
-from ui.theme import chart_color, chart_layout, chart_rgba, grid_rgba, style_axes, style_secondary_axis
+from ui.theme import _zero_unsigned, chart_color, chart_layout, chart_rgba, grid_rgba, style_axes, style_secondary_axis
 
 ROWS = [0.54, 0.23, 0.23]
 
@@ -36,7 +36,7 @@ def _hover(values, fmt) -> dict:
     """A hover in the family's own form ("Name: value", the value finished in Python), for a value the
     default two-decimal hover would misstate: a breadth read to three decimals as every table and the
     verdict read it, and an A/D ratio drawn on a log axis."""
-    cd = [[fmt(float(v)).replace("-", "\u2212") if pd.notna(v) else "\u2014"] for v in values]
+    cd = [[_zero_unsigned(fmt(float(v)).replace("-", "\u2212")) if pd.notna(v) else "\u2014"] for v in values]
     return dict(customdata=cd, hovertemplate="%{fullData.name}: %{customdata[0]}<extra></extra>")
 
 
