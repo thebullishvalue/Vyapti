@@ -118,19 +118,71 @@ def test_a_trailing_session_still_being_published_is_held_back():
     assert hold_back_incomplete(close.iloc[:-1])[1] == []
 
 
-def test_an_india_index_without_yahoo_history_takes_nse_archive_level(monkeypatch):
-    from breadth import bhavcopy, pipeline
+def _nifty(monkeypatch, name="NIFTY SMLCAP 100", n=20):
+    """A NIFTY index over a synthetic NSE archive: (universe, long equities)."""
+    from breadth import bhavcopy
     from breadth.universe import INDIA, Universe
-    uni, data = make_market()
-    data.benchmark, data.benchmark_ticker = None, None
-    u = Universe(kind=INDIA, name="NIFTY SMLCAP 100", tickers=uni.tickers, sectors=uni.sectors)
-    dates = data.close.index
-    old = pd.DataFrame({"date": dates[:300], "index": "NIFTY FREE FLOAT SMALLCAP 100", "close": 100.0})
-    new = pd.DataFrame({"date": dates[300:], "index": "NIFTY SMALLCAP 100", "close": 101.0})
-    monkeypatch.setattr(bhavcopy, "load_index_archive", lambda s, e: pd.concat([old, new]))
-    out = pipeline.load_data(u, datetime.date(2024, 1, 1), datetime.date(2026, 11, 20), download=lambda *a, **k: data)
-    assert out.benchmark_source == "NSE index archive" and len(out.benchmark) == len(dates)
-    assert out.benchmark.iloc[0] == 100.0 and out.benchmark.iloc[-1] == 101.0   # renamed series followed back
+    _, data = make_market(n_days=300, n_assets=n)
+    close, isin = data.close, {t: f"INE{i:03d}A01010" for i, t in enumerate(data.close.columns)}
+    prev = close.shift(1).fillna(close.iloc[0])
+    long = pd.concat([pd.DataFrame({"date": close.index, "symbol": t, "isin": isin[t], "series": "EQ",
+                                    "close": close[t], "prev_close": prev[t], "volume": 1}) for t in close.columns])
+    long = long.sort_values(["date", "isin"])
+    old = pd.DataFrame({"date": close.index[:100], "index": "NIFTY FREE FLOAT SMALLCAP 100", "close": 100.0})
+    new = pd.DataFrame({"date": close.index[100:], "index": "NIFTY SMALLCAP 100", "close": 101.0})
+    monkeypatch.setattr(bhavcopy, "load_archive", lambda s, e, progress=None: long)
+    monkeypatch.setattr(bhavcopy, "load_index_archive", lambda s, e, progress=None: pd.concat([old, new]))
+    tickers = [f"{t}.NS" for t in close.columns]
+    u = Universe(kind=INDIA, name=name, tickers=tickers, loader="nse_bhavcopy", benchmark="^X",
+                 isins={f"{t}.NS": isin[t] for t in close.columns})
+    return u, close.add_suffix(".NS")
+
+
+def test_a_nifty_index_is_read_from_nse_archives(monkeypatch):
+    from breadth.pipeline import load_data
+    u, close = _nifty(monkeypatch)
+    u.isins.pop("T000.NS")                                 # a list without that ISIN finds it by symbol
+    out = load_data(u, datetime.date(2025, 9, 30), datetime.date(2026, 11, 20))
+    assert out.benchmark_source == "NSE index archive" and not out.missing and not out.provisional
+    assert out.benchmark.iloc[0] == 100.0 and out.benchmark.iloc[-1] == 101.0   # the renamed series, joined
+    pd.testing.assert_frame_equal(out.price, close, check_names=False, check_freq=False)
+
+
+def test_nse_unreachable_falls_back_to_yahoo_and_says_so(monkeypatch):
+    from breadth import bhavcopy
+    from breadth.data import MarketData
+    from breadth.pipeline import load_data
+    u, close = _nifty(monkeypatch)
+
+    def down(*a, **k):
+        raise ConnectionError("NSE did not serve 20 Nov 2026")
+    monkeypatch.setattr(bhavcopy, "load_archive", down)
+    out = load_data(u, datetime.date(2025, 9, 30), datetime.date(2026, 11, 20),
+                    download=lambda *a, **k: MarketData(close=close))
+    assert u.loader == "yahoo" and out.notes[0][0] == "Read from Yahoo"
+
+
+def test_a_session_nse_has_not_published_is_read_from_yahoo_provisionally(monkeypatch):
+    from breadth.data import MarketData
+    from breadth.pipeline import _add_unpublished, load_data
+    u, close = _nifty(monkeypatch)
+    day = pd.Timestamp("2026-11-23")
+
+    def attempt(today_prices):
+        data = load_data(u, datetime.date(2025, 9, 30), datetime.date(2026, 11, 20))
+        recent = close.iloc[-4:].copy()
+        recent.loc[day] = today_prices
+        _add_unpublished(u, data, day.date(), lambda *a, **k: MarketData(
+            close=recent, benchmark=pd.Series([102.0], index=[day])), today=day.date())
+        return data
+
+    up = attempt(close.iloc[-1] * 1.01)
+    assert up.provisional == [day] and np.allclose(up.returns.loc[day], 0.01) and up.benchmark[day] == 102.0
+    partial = close.iloc[-1] * 1.01
+    partial.iloc[:5] = np.nan                              # 15 of 20 priced: held back
+    held = attempt(partial)
+    assert not held.provisional and held.held_back == [(day, 15, 20)] and day not in held.close.index
+    assert not attempt(close.iloc[-1]).provisional         # an exchange holiday: yesterday's prices repeated
 
 
 def test_an_index_that_stopped_is_not_carried_to_the_end():

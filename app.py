@@ -245,8 +245,11 @@ def _run(params: dict, slot) -> object | None:
                              f"{done:,} of {total:,} {what} · {fetched:,} downloaded from NSE")
 
             data = load_data(universe, start, params["asof"], progress=_archive)
-            console.item("Archive", f"{data.close.shape[0]:,} sessions · {data.close.shape[1]:,} companies · "
-                                    f"{data.set_aside:,} split, bonus or listing days set aside")
+            if universe.loader != "nse_bhavcopy":
+                console.item("Archive", "NSE could not be read · prices from Yahoo Finance")
+            else:
+                console.item("Archive", f"{data.close.shape[0]:,} sessions · {data.close.shape[1]:,} companies · "
+                                        f"{data.set_aside:,} split, bonus or listing days set aside")
             if universe.point_in_time:
                 console.item("Judged against", f"{universe.benchmark_name} · {data.benchmark_source}")
         else:

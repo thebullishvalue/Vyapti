@@ -388,8 +388,9 @@ def to_matrices(long: pd.DataFrame, isins=None, shares_only: bool = False) -> Ar
         named = {now[i]: i for i in isins if i in now}     # a listed ISIN since superseded keeps its name
         now = {**{old: named.get(new, new) for old, new in now.items()}, **named}
         now = {old: new for old, new in now.items() if old != new}
+        long = long[long["isin"].isin({*isins, *(old for old, new in now.items() if new in set(isins))})]
     if now:
-        long = long.assign(isin=long["isin"].map(lambda i: now.get(i, i)))
+        long = long.assign(isin=long["isin"].map(now).fillna(long["isin"]))
     if isins is not None:
         long = long[long["isin"].isin(set(isins))]
     if not len(long):

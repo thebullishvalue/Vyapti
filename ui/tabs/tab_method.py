@@ -68,6 +68,9 @@ COUNTING = (
                       f"constituents listed that day) traded; a list smaller than {MIN_ASSETS_PER_DAY} needs all of it"),
     ("Unfinished sessions", f"Yahoo publishes a day unevenly: a latest session priced for fewer than "
                             f"{COMPLETE_SHARE:.0%} of the usual constituents is not read until the rest arrive"),
+    ("NIFTY indexes", "Today's constituents and the index's own level, read from NSE's archives. Each stock counts "
+                      "against the exchange's own previous close, as NSE's published advances and declines do. Until "
+                      "NSE publishes a session, in the evening, it is read from Yahoo and marked provisional"),
     ("Whole market", f"NSE ALL is read from NSE's daily bhavcopies: main-board company shares (series EQ and BE), "
                      f"no ETFs or rights entitlements. Each company's close is counted against the exchange's "
                      f"own previous close, and a move beyond {ACTION_MOVE:.0%} is set aside as a split, bonus or "

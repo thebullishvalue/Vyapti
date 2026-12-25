@@ -11,7 +11,7 @@ def offline(*a, **k):
 def test_normalize_constituent_table_variants():
     nse = pd.DataFrame({"Company Name": ["A Ltd"], "Industry": ["IT"], "Symbol": [" AAA "]})
     out = uv.normalize_constituent_table(nse)
-    assert out.to_dict("records") == [{"symbol": "AAA", "sector": "IT", "name": "A Ltd"}]
+    assert out.to_dict("records") == [{"symbol": "AAA", "sector": "IT", "name": "A Ltd", "isin": ""}]
     wiki = pd.DataFrame({"Company name": ["B"], "Symbol": ["BBB"], "Sector[15]": ["Banks"]})
     assert uv.normalize_constituent_table(wiki).iloc[0]["sector"] == "Banks"
     headerless = pd.DataFrame([["Company Name", "Industry", "Symbol"], ["C", "Auto", "CCC"]])

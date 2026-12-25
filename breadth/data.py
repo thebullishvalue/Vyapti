@@ -24,6 +24,8 @@ class MarketData:
     set_aside: int = 0                        # corporate-action / listing days excluded from counts and returns
     benchmark_source: str = ""                # where the benchmark came from ("Yahoo Finance · ^NSEI", …)
     benchmark_note: str = ""                  # why the benchmark is not the one the universe would choose, if so
+    provisional: list = field(default_factory=list) # sessions read from Yahoo until NSE publishes its file
+    notes: list = field(default_factory=list)       # [(title, body)] what the loader had to do differently
     held_back: list = field(default_factory=list)   # [(date, priced, usual)] trailing sessions not yet fully published
 
 

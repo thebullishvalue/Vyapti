@@ -116,10 +116,10 @@ US_INDEX_WIKI_MAP = {
 }
 US_INDEX_SIZE_BOUNDS = {"S&P 500": (480, 520), "DOW JONES": (28, 32), "NASDAQ 100": (95, 110)}
 
-# Yahoo Finance tickers for each index level (verified Nov 2026). Indexes not
-# listed here (NIFTY MIDCAP 100, NIFTY SMLCAP 100, NIFTY MEDIA have no usable
-# Yahoo history) take their level from NSE's index archive (pipeline.ARCHIVE_INDEX).
-# Any benchmark that fails to download is replaced by the equal-weight composite.
+# Yahoo Finance tickers for each index level (verified Nov 2026). The NIFTY indexes take their
+# level from NSE's index archive (pipeline.ARCHIVE_INDEX); their ticker here serves a session NSE
+# has not published yet, and the fallback when NSE cannot be reached. NIFTY MIDCAP 100, SMLCAP 100
+# and MEDIA have no usable Yahoo history. A missing benchmark gives way to the equal-weight basket.
 BENCHMARKS = {
     "NIFTY 50": "^NSEI", "NIFTY NEXT 50": "^NSMIDCP", "NIFTY 100": "^CNX100",
     "NIFTY 200": "^CNX200", "NIFTY 500": "^CRSLDX", "NIFTY MIDCAP 50": "^NSEMDCP50",
@@ -182,6 +182,7 @@ HTTP_TIMEOUT = 15
 
 SYMBOL_COLS = ("Symbol", "Ticker", "Ticker symbol")
 SECTOR_COLS = ("Industry", "Sector", "GICS Sector", "ICB Industry")
+ISIN_COLS = ("ISIN Code", "ISIN")
 NAME_COLS = ("Company Name", "Company name", "Company", "Security")
 
 
@@ -204,6 +205,7 @@ class Universe:
     point_in_time: bool = False               # each session counts the members of that day, delisted ones included
     benchmark_name: str | None = None         # what the benchmark is called, when it is not the universe itself
     symbols: dict[str, str] = field(default_factory=dict)   # column → the symbol a reader knows it by
+    isins: dict[str, str] = field(default_factory=dict)     # ticker → ISIN, where the list gives one
     unit_name: str | None = None              # what one constituent is called, when not "Stocks"/"Assets"
 
     @property
@@ -257,10 +259,12 @@ def normalize_constituent_table(tbl: pd.DataFrame) -> pd.DataFrame | None:
         return None
     sec = _first_col(tbl, SECTOR_COLS)
     nam = _first_col(tbl, NAME_COLS)
+    isi = _first_col(tbl, ISIN_COLS)
     out = pd.DataFrame({
         "symbol": tbl[sym].map(_clean_symbol),
         "sector": tbl[sec].astype(str).str.strip() if sec else "Unclassified",
         "name": tbl[nam].astype(str).str.strip() if nam else "",
+        "isin": tbl[isi].astype(str).str.strip() if isi else "",
     })
     out = out.dropna(subset=["symbol"]).drop_duplicates("symbol")
     out = out[~out["symbol"].str.upper().str.startswith("DUMMY")]  # NSE placeholder rows
@@ -289,6 +293,8 @@ def _to_universe(kind, name, table: pd.DataFrame, suffix: str, source: str, tran
         sectors=dict(zip(tickers, table["sector"], strict=True)),
         names=dict(zip(tickers, table["name"], strict=True)),
         benchmark=BENCHMARKS.get(name), source=source,
+        isins={t: i for t, i in zip(tickers, table["isin"], strict=True) if i.startswith("INE")},
+        loader="nse_bhavcopy" if kind == INDIA else "yahoo",
     )
 
 
@@ -352,6 +358,7 @@ def get_india_universe(index: str) -> Universe:
         pass
     return Universe(
         kind=INDIA, name=index, tickers=list(FALLBACK_TICKERS), benchmark=BENCHMARKS.get(index),
+        loader="nse_bhavcopy",
         source=f"Built-in fallback list ({len(FALLBACK_TICKERS)} large caps, NOT the actual index)",
         is_fallback=True,
     )

@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.11.0] — 2026-12-25 — *The NIFTY indexes, from the exchange*
+### Changed
+- **The NIFTY indexes read NSE's own files, not Yahoo's**, for their constituents and for the index itself, as the
+  whole market does. Yahoo lacked seven sessions in five years, had one that never took place, and on 24 Dec
+  2026 had 308 of NIFTY 500's 499 stocks, still so on the 25th, so the reading stayed on the 23rd
+  (Neutral 0.428). NSE's file reads the 24th: Oversold, 0.408.
+- NSE's prices are not dividend-adjusted. Measured on five indexes over five years: Relative Breadth moves by
+  0.001 on average, 98–99% of sessions keep their zone, and the zones' records are about the same.
+### Added
+- **"Provisional session".** Until NSE publishes a session in the evening, it is read from Yahoo's prices against
+  NSE's last close, and marked. Tested on two past sessions: the same counts and index level as NSE's file.
+- If NSE cannot be reached, the run falls back to Yahoo and says so.
+### Note
+- NIFTY 500 holds three REITs, which trade in a series the archive does not keep: they are listed as without prices.
+
+---
+
 ## [3.10.0] — 2026-12-25 — *The second audit*
 Every file read again from scratch, 3.9.0's own changes included, and each suspicion tested on real data.
 NSE ALL's counts, zones and record are identical before and after.

@@ -41,6 +41,13 @@ def notices_for(a, asof_requested: dt.date) -> list[dict]:
         out.append({"kind": "warning", "title": "Substitute constituents",
                     "body": f"The live {a.universe.name} list could not be fetched, so a built-in list of large "
                             f"caps stands in. Every reading describes that list, not the index."})
+    for title, body in a.data.notes:
+        out.append({"kind": "info", "title": title, "body": body})
+    if a.data.provisional and a.data.provisional[-1] == a.asof:
+        out.append({"kind": "warning", "title": "Provisional session",
+                    "body": f"NSE publishes a session's file in the evening. Until then {when(a.asof)} is read from "
+                            f"Yahoo's prices of the moment, so its counts, and the zone if it is near a line, can "
+                            f"still change."})
     if a.live:
         out.append({"kind": "warning", "title": "Session still trading",
                     "body": f"Prices for {when(a.asof)} were taken before the close, so its counts, and the zone if "
