@@ -111,11 +111,15 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
         icon="layers",
     )
     table = daily_table(view)
+    safe = re.sub(r"[^A-Za-z0-9]+", "_", u.name).strip("_")
+
+    def _download() -> None:
+        st.download_button("Download CSV", table.to_csv().encode("utf-8"),
+                           f"{safe}_breadth_{view.index[0]:%Y%m%d}_{view.index[-1]:%Y%m%d}.csv", "text/csv",
+                           type="secondary")
+
     render_table_panel(display_table(table), key="data-daily", window=True, index_label="Date",
                        context=f"{u.name} · {tf} · {len(table):,} sessions · newest first",
                        col_precision={"A/D Ratio": 2, "Custom Breadth": 3, "Rel Breadth": 3},
-                       sign_color_cols={"Rel A/D"}, max_height=560)
-    safe = re.sub(r"[^A-Za-z0-9]+", "_", u.name).strip("_")
-    st.download_button("Download CSV", table.to_csv().encode("utf-8"),
-                       f"{safe}_breadth_{view.index[0]:%Y%m%d}_{view.index[-1]:%Y%m%d}.csv", "text/csv",
-                       type="secondary")
+                       sign_color_cols={"Rel A/D"}, max_height=560,
+                       footer="Every session and column of the window.", actions=_download)
