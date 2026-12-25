@@ -101,7 +101,7 @@ from ui.components import (
 )
 from ui.tabs import tab_data, tab_engine, tab_method, tab_record, tab_sectors
 from ui.tabs.tab_landing import render_landing_page
-from ui.theme import inject_css, keep_day, keep_view, kept_appearance, progress_bar
+from ui.theme import inject_css, keep_day, keep_pick, keep_view, kept_appearance, progress_bar
 
 PAGE_ICON = (  # Tattva's exact tab icon (its cobalt ring-and-line mark), the same bytes as every member's, so the
                # family's tabs match
@@ -408,6 +408,9 @@ def main() -> None:
     st.session_state["theme"] = "light" if theme_choice() == "Paper" else "dark"
     inject_css(theme=st.session_state["theme"])
     keep_view("vyapti_window", "tf_selected", [t for t in TIMEFRAMES if t != "1W"], DEFAULT_TIMEFRAME)
+    keep_pick("vyapti_universe", "universe_kind", uv.UNIVERSE_KINDS, uv.UNIVERSE_KINDS[0])
+    keep_pick("vyapti_index", "universe_index", [*uv.INDIA_INDEX_LIST, *uv.US_INDEX_LIST], "NIFTY 500")
+    keep_pick("vyapti_evidence", "evidence_years", EVIDENCE_YEARS, DEFAULT_EVIDENCE)
     today = datetime.now(IST).date()
     keep_day("vyapti_asof", "asof_date", today, today - timedelta(days=3652))
     # The family console: third-party output routed into the run, and the masthead once per process.
@@ -432,9 +435,7 @@ def main() -> None:
             index = options[0]
 
         st.markdown('<div class="sidebar-title">Record</div>', unsafe_allow_html=True)
-        ev_labels = list(EVIDENCE_YEARS)
-        evidence = st.selectbox("Judge against", ev_labels, index=ev_labels.index(DEFAULT_EVIDENCE),
-                                key="evidence_years",
+        evidence = st.selectbox("Judge against", list(EVIDENCE_YEARS), key="evidence_years",
                                 help="How much history decides what each reading has meant. Longer is "
                                      "more reliable and slower to load.")
         asof = st.date_input("As of", min_value=today - timedelta(days=3652), max_value=today, key="asof_date",

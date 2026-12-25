@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.12.2] — 2026-12-26 — *The market you left it on*
+### Changed
+- **A refresh keeps the universe, the index and the years the record is judged on.** It used to come back at
+  the default. Unlike a date it stays until you change it.
+
+---
+
 ## [3.12.1] — 2026-12-25 — *Where you left it*
 ### Changed
 - **A refresh keeps the chart window and the As of date**, as it already kept the appearance. The date lasts
