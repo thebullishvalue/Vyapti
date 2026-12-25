@@ -101,7 +101,7 @@ from ui.components import (
 )
 from ui.tabs import tab_data, tab_engine, tab_method, tab_record, tab_sectors
 from ui.tabs.tab_landing import render_landing_page
-from ui.theme import inject_css, kept_appearance, progress_bar
+from ui.theme import inject_css, keep_day, keep_view, kept_appearance, progress_bar
 
 PAGE_ICON = (  # Tattva's exact tab icon (its cobalt ring-and-line mark), the same bytes as every member's, so the
                # family's tabs match
@@ -407,6 +407,9 @@ def main() -> None:
     # Resolve the appearance BEFORE anything is styled, so chrome and charts agree on one value.
     st.session_state["theme"] = "light" if theme_choice() == "Paper" else "dark"
     inject_css(theme=st.session_state["theme"])
+    keep_view("vyapti_window", "tf_selected", [t for t in TIMEFRAMES if t != "1W"], DEFAULT_TIMEFRAME)
+    today = datetime.now(IST).date()
+    keep_day("vyapti_asof", "asof_date", today, today - timedelta(days=3652))
     # The family console: third-party output routed into the run, and the masthead once per process.
     capture_library_output()
     console.banner(PRODUCT_NAME.upper(), VERSION, "Market Breadth · Relative Breadth · Custom Breadth · A/D Line",
@@ -416,7 +419,6 @@ def main() -> None:
     # ─── The control rail ──────────────────────────────────────────────────
     # Global controls only; the chart window lives in each page's chart panel.
     # Order by frequency of use: Market → Record → Session → Appearance.
-    today = datetime.now(IST).date()
     with st.sidebar:
         render_nav_brand()
         st.markdown('<div class="sidebar-title">Market</div>', unsafe_allow_html=True)
@@ -435,7 +437,7 @@ def main() -> None:
                                 key="evidence_years",
                                 help="How much history decides what each reading has meant. Longer is "
                                      "more reliable and slower to load.")
-        asof = st.date_input("As of", today, max_value=today, key="asof_date",
+        asof = st.date_input("As of", min_value=today - timedelta(days=3652), max_value=today, key="asof_date",
                              help="Read breadth as it stood on this date.")
         render_control_hint("Oscillators and record always use the full history")
 

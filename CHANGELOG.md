@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.12.1] — 2026-12-25 — *Where you left it*
+### Changed
+- **A refresh keeps the chart window and the As of date**, as it already kept the appearance. The date lasts
+  until the end of the day it was chosen on: tomorrow the app opens on tomorrow's date, not on an old one.
+
+---
+
 ## [3.12.0] — 2026-12-25 — *The December look*
 ### Changed
 - **Turning an iPad leaves no blank.** A row of figures that did not fit left the page empty beside it. It now
