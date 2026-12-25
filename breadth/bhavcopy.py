@@ -140,6 +140,27 @@ def weekdays(start: dt.date, end: dt.date) -> list[dt.date]:
     return days
 
 
+#: Sessions NSE held on a Saturday or Sunday (Muhurat trading, a Budget day, disaster-recovery
+#: drills), found by asking NSE for every weekend from January 2016 to December 2026. A weekend file
+#: is otherwise asked for only while it is recent (``WEEKEND_PROBE_DAYS``), so a new one is found
+#: as it happens without asking for every weekend of the past.
+WEEKEND_SESSIONS = frozenset(dt.date.fromisoformat(d) for d in (
+    "2016-10-30", "2019-10-27", "2020-02-01", "2020-11-14", "2023-11-12", "2024-01-20",
+    "2024-03-02", "2024-05-18", "2025-02-01", "2026-02-01", "2026-11-08"))
+WEEKEND_PROBE_DAYS = 21
+
+
+def sessions(start: dt.date, end: dt.date, today: dt.date) -> list[dt.date]:
+    """The days to ask NSE for: every weekday, the known weekend sessions, and recent weekends."""
+    days = set(weekdays(start, end)) | {d for d in WEEKEND_SESSIONS if start <= d <= end}
+    d = max(start, today - dt.timedelta(days=WEEKEND_PROBE_DAYS))
+    while d <= end:
+        if d.weekday() >= 5:
+            days.add(d)
+        d += dt.timedelta(days=1)
+    return sorted(days)
+
+
 def _holidays(root: Path, name: str = "holidays.txt") -> set[str]:
     f = root / name
     return set(f.read_text().split()) if f.exists() else set()
@@ -156,7 +177,8 @@ def _sync(start: dt.date, end: dt.date, *, store_name: str, holidays_name: str, 
           ) -> pd.DataFrame:
     """One daily NSE archive kept as one columnar store: read what is stored, fetch what is not.
 
-    ``fetch(day, session)`` returns that day's rows, or None when NSE has no file. A missing file
+    ``fetch(day, session)`` returns that day's rows, or None when NSE has no file. Weekdays are asked
+    for, and the weekends where NSE has traded or may just have (``sessions``). A missing file
     older than ``HOLIDAY_AFTER_DAYS`` is remembered as a holiday; a recent one is asked for again
     next time, since NSE publishes the day's files in the evening. ``progress(done, total,
     fetched)`` is called as sessions arrive. Returns the rows from ``start`` to ``end``.
@@ -168,7 +190,7 @@ def _sync(start: dt.date, end: dt.date, *, store_name: str, holidays_name: str, 
     f = root / store_name
     store = pd.read_parquet(f) if f.exists() else pd.DataFrame(columns=["date", *sort_cols[1:]])
     have = set(pd.DatetimeIndex(store["date"].unique()).date) if len(store) else set()
-    wanted = [d for d in weekdays(start, end) if f"{d:%Y%m%d}" not in holidays]
+    wanted = [d for d in sessions(start, end, today) if f"{d:%Y%m%d}" not in holidays]
     todo = [d for d in wanted if d not in have]
     total, done = len(wanted), len(wanted) - len(todo)
     if progress:
@@ -339,10 +361,15 @@ def equity_names(session: requests.Session | None = None) -> dict[str, str]:
         return {}
 
 
-def summary(long: pd.DataFrame) -> dict:
-    """Counts the exchange itself would publish for the latest session (a cross-check for the engine)."""
+def summary(long: pd.DataFrame, shares_only: bool = True) -> dict:
+    """Counts the exchange itself would publish for the latest session (a cross-check for the engine).
+
+    ``shares_only`` counts company shares alone, as the whole-market universe does; the store also
+    holds ETFs, which would otherwise make the check disagree with the engine by a few hundred."""
     if long is None or not len(long):
         return {}
+    if shares_only:
+        long = long[long["isin"].astype(str).str.startswith("INE")]
     dates = pd.to_datetime(long["date"])
     df = long[dates == dates.max()]
     r = df["close"] / df["prev_close"] - 1

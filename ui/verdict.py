@@ -121,7 +121,7 @@ def build_read(a) -> dict:
     caveat = None
     if a.universe.is_fallback:
         caveat = "Built-in substitute constituents are in use; this is not the selected index."
-    elif not a.uses_index:
+    elif a.expects_index and not a.uses_index:
         caveat = f"No index price was available; the record is measured on {a.index_name}."
 
     return {

@@ -142,3 +142,10 @@ def test_stock_snapshot():
     assert row["Day_%"] == pytest.approx((px["S0"].iloc[-1] / px["S0"].iloc[-2] - 1) * 100)
     assert row["Month_%"] == pytest.approx((px["S0"].iloc[-1] / px["S0"].iloc[-22] - 1) * 100)
     assert snap["Day_%"].is_monotonic_decreasing
+
+
+def test_a_zone_first_read_after_warm_up_is_not_a_crossing():
+    z = pd.DataFrame({"Zone": ["N/A", "N/A", "OVERSOLD", "OVERSOLD", "NEUTRAL", "OVERBOUGHT"]},
+                     index=pd.bdate_range("2026-01-01", periods=6))
+    c = {k: list(np.flatnonzero(v.to_numpy())) for k, v in ind.crossings(z).items()}
+    assert c == {"OS_IN": [], "OS_OUT": [4], "OB_IN": [5], "OB_OUT": []}

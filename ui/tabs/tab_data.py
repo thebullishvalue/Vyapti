@@ -14,6 +14,7 @@ import pandas as pd
 import streamlit as st
 
 from breadth import remote
+from breadth.bhavcopy import ACTION_MOVE
 from ui import format as fmt
 from ui.components import render_kpi_strip, render_note, render_section_header, render_table_panel
 
@@ -98,7 +99,7 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
     if u.loader == "nse_bhavcopy":
         render_note(archive_home_note(remote.status()))
     if d.set_aside:
-        render_note(f"{d.set_aside:,} company-sessions moved more than 35% against the exchange's previous close "
+        render_note(f"{d.set_aside:,} company-sessions moved more than {ACTION_MOVE:.0%} against the exchange's previous close "
                     f"and are set aside as split, bonus or listing days: not counted, and not in any return.")
     if d.missing:
         render_note(f"No price data for {len(d.missing)} symbol(s): " + ", ".join(d.missing[:40])

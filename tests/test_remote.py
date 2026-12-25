@@ -62,8 +62,8 @@ class FakeGitHub:
 def fake_nse(calls):
     def fetch(day, session=None):
         calls.append(day)
-        if day == dt.date(2026, 10, 2):
-            return None                                   # a holiday
+        if day == dt.date(2026, 10, 2) or day.weekday() >= 5:
+            return None                                   # a holiday, or a weekend
         return bc.parse(udiff_csv([("AAA", "INE000A01011", "EQ", 100 + day.day, 100),
                                    ("BBB", "INE000B01011", "EQ", 50, 50 + day.day % 3)]))
     return fetch
@@ -94,7 +94,8 @@ def test_a_fresh_disk_restores_from_the_repository_and_fetches_only_new_sessions
     # the first save seeds the repository: one file per month, and the holiday
     assert sorted(p for p in gh.files) == ["archive/sessions_v2/2026-09.parquet", "archive/sessions_v2/2026-10.parquet",
                                          "archive/sessions_v2/2026-11.parquet", "archive/sessions_v2/holidays.txt"]
-    assert gh.files["archive/sessions_v2/holidays.txt"].decode().split() == ["20261002"]
+    assert gh.files["archive/sessions_v2/holidays.txt"].decode().split() == ["20261002", "20261107", "20261108",
+                                                                         "20261114", "20261115"]
 
     # a restart: nothing on disk; only the sessions after the last save come from NSE
     fresh_disk(monkeypatch, tmp_path / "b")
@@ -102,8 +103,11 @@ def test_a_fresh_disk_restores_from_the_repository_and_fetches_only_new_sessions
     gh.puts.clear()
     second = bc.load_archive(dt.date(2026, 9, 21), dt.date(2026, 11, 27), fetch=fake_nse(calls), today=today)
     remote.wait()
-    assert sorted(calls) == bc.weekdays(dt.date(2026, 11, 23), dt.date(2026, 11, 27))
-    assert gh.puts == ["archive/sessions_v2/2026-11.parquet"]          # only the month that grew
+    # the new weekdays, and the weekend before them (recent, so asked once in case NSE traded)
+    assert sorted(calls) == [dt.date(2026, 11, 21), dt.date(2026, 11, 22),
+                             *bc.weekdays(dt.date(2026, 11, 23), dt.date(2026, 11, 27))]
+    # only the month that grew, and the holidays (the weekend just asked for)
+    assert gh.puts == ["archive/sessions_v2/2026-11.parquet", "archive/sessions_v2/holidays.txt"]
     pd.testing.assert_frame_equal(second[second["date"] <= "2026-11-20"].reset_index(drop=True),
                                   first.reset_index(drop=True), check_categorical=False, check_dtype=False)
     stored = pd.read_parquet(io.BytesIO(gh.files["archive/sessions_v2/2026-11.parquet"]))

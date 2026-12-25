@@ -103,3 +103,31 @@ def test_india_market_leads_the_universe_list_and_the_cli_default_is_unchanged(m
     assert seen == {"kind": uv.INDIA_MARKET, "index": None}
     cli.main(["--universe", uv.US, "--index", "DOW JONES"])
     assert seen == {"kind": uv.US, "index": "DOW JONES"}
+
+
+def test_a_trailing_session_still_being_published_is_held_back():
+    """Yahoo publishes a day's bars unevenly: a last session priced for 60% of the index is held
+    back (and said), not read as the index's breadth."""
+    from breadth.data import hold_back_incomplete
+    idx = pd.bdate_range("2026-10-01", periods=40)
+    close = pd.DataFrame(np.random.default_rng(0).uniform(90, 110, (40, 50)), index=idx)
+    close.iloc[-1, 30:] = np.nan                       # 30 of 50 priced on the last day
+    kept, held = hold_back_incomplete(close)
+    assert kept.index[-1] == idx[-2] and held == [(idx[-1], 30, 50)]
+    close.iloc[20, 5:] = np.nan                        # a gap inside the history is left alone
+    assert hold_back_incomplete(close.iloc[:-1])[1] == []
+
+
+def test_an_india_index_without_yahoo_history_takes_nse_archive_level(monkeypatch):
+    from breadth import bhavcopy, pipeline
+    from breadth.universe import INDIA, Universe
+    uni, data = make_market()
+    data.benchmark, data.benchmark_ticker = None, None
+    u = Universe(kind=INDIA, name="NIFTY SMLCAP 100", tickers=uni.tickers, sectors=uni.sectors)
+    dates = data.close.index
+    old = pd.DataFrame({"date": dates[:300], "index": "NIFTY FREE FLOAT SMALLCAP 100", "close": 100.0})
+    new = pd.DataFrame({"date": dates[300:], "index": "NIFTY SMALLCAP 100", "close": 101.0})
+    monkeypatch.setattr(bhavcopy, "load_index_archive", lambda s, e: pd.concat([old, new]))
+    out = pipeline.load_data(u, datetime.date(2024, 1, 1), datetime.date(2026, 11, 20), download=lambda *a, **k: data)
+    assert out.benchmark_source == "NSE index archive" and len(out.benchmark) == len(dates)
+    assert out.benchmark.iloc[0] == 100.0 and out.benchmark.iloc[-1] == 101.0   # renamed series followed back

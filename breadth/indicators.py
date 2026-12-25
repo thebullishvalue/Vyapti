@@ -115,10 +115,12 @@ def crossings(panel: pd.DataFrame) -> dict[str, pd.Series]:
     """Zone-line crossings, known on the day they happen (no look-ahead)."""
     z = pd.Series(panel["Zone"], index=panel.index)
     prev = z.shift()
+    # A zone first read after the oscillator's warm-up ("N/A") is where it starts, not a crossing.
+    known = prev.notna() & (prev != "N/A")
     return {
-        "OS_IN": (z == "OVERSOLD") & (prev != "OVERSOLD") & prev.notna(),
+        "OS_IN": (z == "OVERSOLD") & (prev != "OVERSOLD") & known,
         "OS_OUT": (z != "OVERSOLD") & (prev == "OVERSOLD"),
-        "OB_IN": (z == "OVERBOUGHT") & (prev != "OVERBOUGHT") & prev.notna(),
+        "OB_IN": (z == "OVERBOUGHT") & (prev != "OVERBOUGHT") & known,
         "OB_OUT": (z != "OVERBOUGHT") & (prev == "OVERBOUGHT"),
     }
 

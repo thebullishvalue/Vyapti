@@ -10,7 +10,16 @@ import pandas as pd
 from . import bhavcopy, narrative, study
 from . import indicators as ind
 from .data import WARMUP_CALENDAR_DAYS, MarketData, download_market_data
-from .universe import COMMODITIES, CURRENCY, Universe, resolve_universe
+from .universe import COMMODITIES, CURRENCY, INDIA, US, Universe, resolve_universe
+
+#: India indexes Yahoo has no usable history for, read from NSE's own index archive instead. A name
+#: NSE changed is followed back: the MIDCAP and SMALLCAP 100 were "FREE FLOAT" until March 2018,
+#: the same series under the old name.
+ARCHIVE_INDEX = {
+    "NIFTY MIDCAP 100": ("NIFTY FREE FLOAT MIDCAP 100", "NIFTY MIDCAP 100"),
+    "NIFTY SMLCAP 100": ("NIFTY FREE FLOAT SMALLCAP 100", "NIFTY SMALLCAP 100"),
+    "NIFTY MEDIA": ("NIFTY MEDIA",),
+}
 
 
 @dataclass
@@ -44,6 +53,13 @@ class Analysis:
     @property
     def zone(self) -> str:
         return self.last["Zone"]
+
+    @property
+    def expects_index(self) -> bool:
+        """Whether this universe has an index of its own to be judged against. The commodity and
+        currency lists and the ETF 30 have none by design: their basket is the reference."""
+        u = self.universe
+        return u.point_in_time or (u.kind in (INDIA, US) and u.loader == "yahoo")
 
     @property
     def years(self) -> float:
@@ -95,6 +111,14 @@ def build_analysis(universe: Universe, data: MarketData, start_date, end_date, p
 
     say(90, "measuring the record")
     price, name, uses_index = _reference(universe, data, hist)
+    if uses_index and price.first_valid_index() > hist.index[0]:
+        # The record starts where its reference does: sessions before the index's first close
+        # would count in every zone's share and episodes with no index move to measure.
+        hist = hist.loc[price.first_valid_index():]
+        price = price.loc[hist.index[0]:]
+        view = ind.window(hist, start_date, end_date)
+        if view.empty:
+            return None
     zev = study.zone_evidence(hist, price)
     cev = study.crossing_evidence(hist, price)
     recent = study.recent_crossings(hist)
@@ -114,20 +138,34 @@ def build_analysis(universe: Universe, data: MarketData, start_date, end_date, p
     )
 
 
-def load_data(universe: Universe, start_date, end_date, progress=None) -> MarketData:
+def load_data(universe: Universe, start_date, end_date, progress=None, download=None) -> MarketData:
     """Prices for ``universe`` from ``start_date`` (less the warm-up) to ``end_date``.
 
     A bhavcopy universe reads NSE's equity archive and its index archive (``progress(stage, done,
     total, fetched)`` follows both, ``stage`` being "equities" or "indices"), fills in
     ``universe.tickers``, ``symbols`` and ``names`` from what the sessions contained, and is judged
     against NIFTY TOTAL MARKET, or NIFTY 500 when the record reaches back before that index began.
-    Every other universe downloads its listed tickers from Yahoo.
+    Every other universe downloads its listed tickers from Yahoo (``download``, with
+    ``download_market_data``'s signature: the app passes its cached copy); an India index Yahoo has
+    no history for takes its level from NSE's index archive.
     """
     if universe.loader != "nse_bhavcopy":
-        data = download_market_data(universe.tickers, start_date, end_date, benchmark=universe.benchmark,
-                                    invert=universe.invert)
+        data = (download or download_market_data)(universe.tickers, start_date, end_date,
+                                                  benchmark=universe.benchmark, invert=universe.invert)
         if data.benchmark_ticker:
             data.benchmark_source = f"Yahoo Finance · {data.benchmark_ticker}"
+        elif universe.kind == INDIA and universe.name in ARCHIVE_INDEX and not universe.is_fallback:
+            try:
+                indices = bhavcopy.load_index_archive(
+                    start_date - datetime.timedelta(days=WARMUP_CALENDAR_DAYS), end_date)
+            except Exception:              # NSE unreachable: the basket stands in, and the page says so
+                return data
+            parts = [s for s in (bhavcopy.index_series(indices, n) for n in ARCHIVE_INDEX[universe.name])
+                     if s is not None]
+            if parts:
+                level = pd.concat(parts)
+                data.benchmark = level[~level.index.duplicated(keep="last")].sort_index()
+                data.benchmark_ticker, data.benchmark_source = universe.name, "NSE index archive"
         return data
     from_day = start_date - datetime.timedelta(days=WARMUP_CALENDAR_DAYS)
     stage = (lambda name: (lambda done, total, fetched: progress(name, done, total, fetched))) if progress \

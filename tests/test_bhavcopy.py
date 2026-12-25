@@ -95,14 +95,14 @@ def test_load_archive_stores_once_remembers_holidays_and_retries_recent_gaps(tmp
 
     def fake(day, session=None):
         calls.append(day)
-        if day in (holiday, unpublished):
+        if day in (holiday, unpublished) or day.weekday() >= 5:
             return None
         return bc.parse(udiff_csv([("AAA", "INE000A01011", "EQ", 100 + day.day, 100)]))
 
     start, end, today = dt.date(2026, 9, 28), unpublished, dt.date(2026, 11, 28)
     first = bc.load_archive(start, end, fetch=fake, today=today, workers=2)
-    assert len(calls) == len(bc.weekdays(start, end))
-    assert first["date"].nunique() == len(calls) - 2
+    assert sorted(calls) == bc.sessions(start, end, today)    # weekdays, and the recent weekends
+    assert first["date"].nunique() == len(bc.weekdays(start, end)) - 2
     calls.clear()
     second = bc.load_archive(start, end, fetch=fake, today=today)
     assert calls == [unpublished]                      # the holiday is remembered; the recent gap is asked again
@@ -174,7 +174,7 @@ def test_to_matrices_sets_aside_a_split_and_keeps_the_level_continuous():
 def test_summary_counts_the_latest_session():
     idx = pd.bdate_range("2026-01-01", periods=2)
     close = pd.DataFrame({"A": [10, 11], "B": [10, 9], "C": [10, 10], "D": [10, 2]}, index=idx)
-    s = bc.summary(_long(close, close.shift(1).fillna(close.iloc[0])))
+    s = bc.summary(_long(close, close.shift(1).fillna(close.iloc[0])), shares_only=False)
     assert (s["advances"], s["declines"], s["unchanged"], s["set_aside"]) == (1, 1, 1, 1)
 
 
@@ -347,3 +347,25 @@ def test_a_session_needs_ten_trading_unless_the_universe_is_smaller():
     assert p.index[0] >= idx[30]                       # six is not enough to read breadth
     small = ind.compute_panel(close.iloc[:, :6])       # a universe of six is read in full
     assert small.index[0] == idx[1]
+
+
+def test_weekend_sessions_are_asked_for_known_ones_and_recent_ones_only():
+    """NSE has traded on weekends (Muhurat, a Budget day, recovery drills): those sessions are read,
+    and a weekend is asked for while recent, so a new one is found; old weekends are not asked."""
+    days = bc.sessions(dt.date(2025, 1, 27), dt.date(2025, 2, 7), today=dt.date(2026, 12, 1))
+    assert dt.date(2025, 2, 1) in days                         # the Budget-day Saturday
+    assert dt.date(2025, 2, 2) not in days                     # an ordinary Sunday long past
+    assert len(days) == len(bc.weekdays(dt.date(2025, 1, 27), dt.date(2025, 2, 7))) + 1
+    recent = bc.sessions(dt.date(2026, 11, 23), dt.date(2026, 12, 1), today=dt.date(2026, 12, 1))
+    assert {dt.date(2026, 11, 28), dt.date(2026, 11, 29)} <= set(recent)
+
+
+def test_the_record_starts_where_its_reference_index_does():
+    """A reference index that begins after the oscillators are ready (NIFTY TOTAL MARKET in late
+    2021) must not leave sessions in the record with no index move to measure."""
+    uni, data = make_market()
+    late = data.benchmark.index[80]                       # after the warm-up, within the 90% rule
+    data.benchmark = data.benchmark.loc[late:]
+    a = build_analysis(uni, data, dt.date(2025, 11, 20), dt.date(2026, 11, 20))
+    assert a.panel.index[0] == late and a.price.notna().all()
+    assert a.zone_evidence.loc["ALL", "Sessions"] == len(a.panel)

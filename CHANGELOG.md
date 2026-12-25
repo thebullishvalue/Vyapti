@@ -7,6 +7,57 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.9.0] — 2026-12-25 — *The audit*
+A full audit of the engine, the data and the pages against live data. What it found, and what changed:
+
+### Fixed
+- **A day still being published is no longer read as the market.** Yahoo publishes a day's bars unevenly:
+  on 24 Dec 2026 it had prices for 308 of NIFTY 500's 499 stocks, which passed the 50% thin-session rule,
+  so the latest reading (Oversold, 0.406) was taken off whichever 62% had arrived; the whole index read
+  Neutral (0.428). A trailing session priced for fewer than 90% of the usual count is now held back, and the
+  notice rail names the day and how many had come in.
+- **NSE's weekend sessions are read.** NSE has traded on eleven weekend days since 2016 (Muhurat sessions,
+  the 2020, 2025 and 2026 Budget days, disaster-recovery drills); the archive asked for weekdays only, so those
+  sessions were missing from the whole market, the ETF 30 and the index closes. They are read now, and a
+  recent weekend is always asked for, so a new one is found as it happens.
+- **The record starts where its reference index does.** With the 5-year record, NIFTY TOTAL MARKET's first
+  close (14 Oct 2021) came a week after the record's first session, so a few sessions counted in every zone's
+  share with no index move to measure. The record now begins at the reference's first close.
+- **The reading tells every crossing.** The last-two-weeks story used the cooled-down crossings the record
+  counts, so on 24 Dec it said breadth "climbed out of oversold (5 sessions ago)" while also saying it had
+  been below the line for 4 sessions: the fall back in came within the cool-down and was left out. The
+  reading, the chart's markers and the Crossing Log now show every crossing; the log marks a repeat the
+  record does not count again.
+- **"No index price" only where there is an index.** The commodity and currency lists and the ETF 30 are
+  measured on their basket by design, but the notice rail and the read card said Yahoo had no history for
+  "this index". They say it now only for a universe that has an index of its own.
+
+### Changed
+- **NIFTY MIDCAP 100, SMLCAP 100 and MEDIA are judged against their own index**, read from NSE's index
+  archive (Yahoo has no usable history for them), instead of their equal-weighted basket. The MIDCAP and
+  SMALLCAP 100 are followed back through their March 2018 rename (they were "FREE FLOAT" before), so a
+  10-year record keeps its index.
+- The app's Yahoo path goes through the same loader as the command line, so the Data page names the
+  benchmark's source ("Yahoo Finance · ^CRSLDX") as the CLI did.
+- The exchange cross-check (`bhavcopy.summary`) counts company shares only, as the whole market does; with
+  the ETFs in the store it had disagreed with the engine by some 370 a session. On 24 Dec 2026 it matches the
+  engine exactly: 977 advances, 1,603 declines, 29 unchanged.
+- The oversold low (or overbought high) in the reading covers the whole stretch, not only the part inside
+  the chart window. A zone first read after the oscillators' warm-up is not counted as a crossing. The
+  record's survivorship note names the universe's own constituents.
+
+### Checked, no change needed
+- **Corporate actions.** NSE's previous close is unadjusted (IRCTC's 1:5 split reads −77.9%, Nestlé's 1:10
+  −90.2%), and the 35% rule catches those. Below 35%, the sharp clusters at −25% and −33% are penny stocks
+  moving in ₹0.05 ticks (0.20 → 0.15), not bonuses; among stocks above ₹10, moves of 25–35% down that could be
+  unseen corporate actions come to one every twenty sessions, which cannot move a count of some 2,600.
+- **The engine against the exchange.** Advances, declines and unchanged for the latest session match NSE's
+  own file exactly.
+- **The record's arithmetic.** Episodes, the cool-down, forward returns and the verdict rules match what the
+  Method page says.
+
+---
+
 ## [3.8.9] — 2026-12-25 — *The corner, lined up*
 ### Fixed
 - **The read card's corner lines up at tablet width.** With the rail open on a tablet, the corner (the record

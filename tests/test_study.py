@@ -106,3 +106,12 @@ def test_verdict_text():
     few = study.verdict(zev, "OVERBOUGHT", "TEST", p.index[0])
     assert few.label == "TOO FEW CASES" and "in 0 separate episodes" in few.sentence
     assert "at least 5 separate episodes and 20 sessions" in few.sentence
+
+
+def test_recent_crossings_tell_every_crossing_not_only_the_counted_ones():
+    """Out of oversold and back in two sessions later: the record counts the re-entry once (cool-down),
+    but the reading must say breadth fell back in, or it contradicts 'oversold for 2 sessions'."""
+    zones = ["NEUTRAL"] * 20 + ["OVERSOLD"] * 2 + ["NEUTRAL"] * 1 + ["OVERSOLD"] * 2
+    p = pd.DataFrame({"Zone": zones}, index=pd.bdate_range("2026-01-01", periods=len(zones)))
+    assert study.recent_crossings(p) == [("OS_IN", 1), ("OS_OUT", 2)]
+    assert int(study.events(p)["OS_IN"].sum()) == 1            # the record still counts it once

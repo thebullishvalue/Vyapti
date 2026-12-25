@@ -151,5 +151,5 @@ def render(a) -> None:
         render_note("This history is point-in-time: every session counts the companies listed that day, "
                     "delisted ones included. Past patterns are evidence, not a guarantee.")
     else:
-        render_note("History uses today's index members, so companies that have since left the index are "
-                    "missing. Past patterns are evidence, not a guarantee.")
+        render_note(f"History uses today's {a.universe.unit.lower()} in {a.universe.name}, so any that have since "
+                    f"left it are missing. Past patterns are evidence, not a guarantee.")

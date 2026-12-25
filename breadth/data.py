@@ -24,6 +24,29 @@ class MarketData:
     set_aside: int = 0                        # corporate-action / listing days excluded from counts and returns
     benchmark_source: str = ""                # where the benchmark came from ("Yahoo Finance · ^NSEI", …)
     benchmark_note: str = ""                  # why the benchmark is not the one the universe would choose, if so
+    held_back: list = field(default_factory=list)   # [(date, priced, usual)] trailing sessions not yet fully published
+
+
+#: A trailing session is held back while fewer than this share of the usual number of constituents
+#: has a price for it: Yahoo publishes a day's bars unevenly, and a reading taken off the first 60%
+#: to arrive is a reading of whichever names came first, not of the index.
+COMPLETE_SHARE = 0.9
+
+
+def hold_back_incomplete(close: pd.DataFrame, share: float = COMPLETE_SHARE) -> tuple[pd.DataFrame, list]:
+    """Drop trailing sessions priced for fewer than ``share`` of the usual count (the median of the
+    20 sessions before). Only the tail: a gap inside the history is the market's, already handled by
+    the thin-session rule; at the end it is a day still being published."""
+    held = []
+    counts = close.notna().sum(axis=1)
+    while len(close) > 21:
+        usual = float(counts.iloc[-21:-1].median())
+        n = int(counts.iloc[-1])
+        if n >= share * usual:
+            break
+        held.append((close.index[-1], n, int(usual)))
+        close, counts = close.iloc[:-1], counts.iloc[:-1]
+    return close, held[::-1]
 
 
 def normalize_index(df):
@@ -112,5 +135,6 @@ def download_market_data(
     close = close.dropna(axis=1, how="all")
     if close.empty:
         raise RuntimeError("No constituent price data returned from Yahoo Finance")
+    close, held = hold_back_incomplete(close)
     return MarketData(close=close, benchmark=bench, benchmark_ticker=benchmark if bench is not None else None,
-                      missing=[t for t in tickers if t not in close.columns])
+                      missing=[t for t in tickers if t not in close.columns], held_back=held)

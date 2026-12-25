@@ -247,8 +247,9 @@ def _run(params: dict, slot) -> object | None:
         else:
             _step(slot, 25, "Downloading Prices",
                   f"{len(universe.tickers)} {universe.unit.lower()} · Yahoo Finance · since {start:%b %Y}")
-            data = load_market_data(tuple(universe.tickers), start, params["asof"], universe.benchmark,
-                                    tuple(universe.invert))
+            data = load_data(universe, start, params["asof"],
+                             download=lambda t, s, e, benchmark, invert: load_market_data(
+                                 tuple(t), s, e, benchmark, tuple(invert)))
         analysis = build_analysis(universe, data, start, params["asof"],
                                   progress=lambda pct, k: _step(slot, pct, *_ENGINE_STEPS[k]))
     except Exception as exc:
@@ -282,7 +283,7 @@ def window_view(a, tf: str) -> pd.DataFrame:
     else:
         start = end - dt.timedelta(days=TIMEFRAMES.get(tf) or 365)
     view = ind.window(a.panel, start, end)
-    return view if len(view) >= 2 else ind.window(a.panel, a.panel.index[-30], end)
+    return view if len(view) >= 2 else ind.window(a.panel, a.panel.index[-min(30, len(a.panel))], end)
 
 
 #: Tape symbols for sector names a desk abbreviates (GICS and NSE industries).
@@ -325,14 +326,19 @@ def notices_for(a, asof_requested: dt.date) -> list[dict]:
                             f"caps stands in. Every reading describes that list, not the index."})
     if a.data.benchmark_note:
         out.append({"kind": "info", "title": f"Judged against {a.index_name}", "body": a.data.benchmark_note})
-    if not a.uses_index:
+    if a.expects_index and not a.uses_index:
         out.append({"kind": "info", "title": "No index price",
-                    "body": f"Yahoo has no usable history for this index, so the record is measured on "
-                            f"{a.index_name}."})
+                    "body": f"No usable history came back for the {a.universe.name} index, so the record is "
+                            f"measured on {a.index_name}."})
     if a.data.missing:
         out.append({"kind": "info", "title": f"{len(a.data.missing)} without prices",
                     "body": f"{len(a.data.missing)} of {len(a.universe.tickers)} constituents returned no price "
                             f"data and are not counted. The Data page lists them."})
+    for day, priced, usual in a.data.held_back:
+        out.append({"kind": "info", "title": f"{fmt.when(day)} held back",
+                    "body": f"Yahoo had prices for {priced:,} of the usual {usual:,} constituents on {fmt.when(day)}, "
+                            f"so that session is not read yet: the reading is from {fmt.when(a.asof)}. It is "
+                            f"read once the day's prices are in."})
     age = (pd.Timestamp(asof_requested) - a.asof).days
     if age > STALE_DATA_DAYS:
         out.append({"kind": "warning", "title": "Older session",

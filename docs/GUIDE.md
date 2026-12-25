@@ -43,7 +43,7 @@ Colours: **green** = oversold (and positive momentum), **red** = negative moment
 ## How "What It Has Meant" Is Worked Out
 
 - **Zones:** every session in the history is grouped by its zone, and the index's return over the next 21 and 63 sessions is measured.
-- **Crossings:** measured from the day Relative Breadth crossed 0.42 or 0.50. A repeat crossing within 10 sessions isn't counted again.
+- **Crossings:** measured from the day Relative Breadth crossed 0.42 or 0.50. A repeat crossing within 10 sessions isn't counted again; it still happened, so the reading tells it and the Crossing Log lists it, marked as a repeat.
 - **Sample size** is stated in *separate episodes*: zone stretches less than 10 sessions apart count as one. Sessions inside one episode aren't independent evidence.
 - **Enough evidence:** a zone needs at least 5 episodes *and* at least 20 sessions with a month of follow-through; a crossing needs at least 8 past occurrences. Otherwise the page says "too few cases" and quotes no percentage. (A handful of sessions cannot carry one: 3 of 9 reads as "33%".)
 - **Verdict** compares the one-month figures with all sessions in the same history. The average move *leans* once it differs by 0.5 points, and the hit rate once it differs by 3 points.
@@ -76,7 +76,7 @@ v2.0 surrounded the oscillators with a composite Health Score, McClellan, TRIN, 
 
 | Universe | Constituents | Compared with |
 |---|---|---|
-| India | 16 NIFTY indexes from the NSE index files, and the **ETF 30** (below). If NSE is down: Wikipedia for NIFTY 50/NEXT 50/100/500; other indexes fall back to a flagged large-cap list. | The index on Yahoo (e.g. `^NSEI`, `^CRSLDX`). NIFTY MIDCAP 100, SMLCAP 100 and MEDIA have no usable Yahoo history and use an equal-weighted basket of constituents. |
+| India | 16 NIFTY indexes from the NSE index files, and the **ETF 30** (below). If NSE is down: Wikipedia for NIFTY 50/NEXT 50/100/500; other indexes fall back to a flagged large-cap list. | The index on Yahoo (e.g. `^NSEI`, `^CRSLDX`). NIFTY MIDCAP 100, SMLCAP 100 and MEDIA have no usable Yahoo history: their level comes from NSE's own index archive (the MIDCAP and SMALLCAP 100 followed back through their March 2018 rename from "FREE FLOAT"). |
 | US | S&P 500, Dow Jones, NASDAQ 100 from Wikipedia (the Dow has a built-in fallback) | `^GSPC`, `^DJI`, `^NDX` |
 | Commodities | 24 futures in 6 groups | Equal-weighted basket |
 | Currency (vs USD) | 16 currencies, all measured against USD (USD-quoted pairs inverted); crosses excluded | Equal-weighted basket |
@@ -87,9 +87,11 @@ Sector breadth uses NSE industries, GICS/ICB sectors from Wikipedia, or the comm
 
 **ETF 30, in detail.** Twelve of the thirty have changed symbol (ICICINIFTY is now NIFTYIETF, KOTAKMNC is MNC…). Yahoo starts a renamed ETF on its new symbol's first day, so NIFTYIETF there reaches back only to Sep 2026; read by ISIN from NSE's archive, every one keeps its history from listing. The ETFs listed over several years, and a session needs at least 10 trading, so the record starts in June 2022, once ten had listed. Their groups (Broad Market, Financials, Sectors, Themes, Precious Metals, International) are what each tracks; only groups of five or more form a sector.
 
-**NSE ALL, in detail.** Each session's file gives every company's close and the exchange's own previous close, so a company is counted against the price NSE recorded before, even after days without a trade. That previous close is not adjusted for splits and bonuses (a 10-for-1 split reads as −90%), so a move beyond 35% is set aside as a split, bonus or listing day: not counted, and not part of any return. That is about one stock-session in 5,000; the Data page states the number. A session's coverage is judged against the companies listed that day, not every company the history has ever held. The archive is read from NSE once and kept in one columnar store (`~/.cache/vyapti/nse_bhavcopy`, about 35 MB for five years, ETFs included); NSE's daily index closes are kept the same way; a missing file older than five days is remembered as a holiday, a recent one is asked for again.
+**NSE ALL, in detail.** Each session's file gives every company's close and the exchange's own previous close, so a company is counted against the price NSE recorded before, even after days without a trade. That previous close is not adjusted for splits and bonuses (a 10-for-1 split reads as −90%), so a move beyond 35% is set aside as a split, bonus or listing day: not counted, and not part of any return. That is about one stock-session in 5,000; the Data page states the number. A session's coverage is judged against the companies listed that day, not every company the history has ever held. The archive is read from NSE once and kept in one columnar store (`~/.cache/vyapti/nse_bhavcopy`, about 35 MB for five years, ETFs included); NSE's daily index closes are kept the same way; a missing file older than five days is remembered as a holiday, a recent one is asked for again. NSE has also traded on eleven weekend days since 2016 (Muhurat sessions, two Budget days, disaster-recovery drills); those are read too, and a recent weekend is always asked for, so a new one is found as it happens.
 
 Caching: constituents 1 hour, prices 5 minutes; the NSE archive on disk, extended a session at a time. Failures are never cached.
+
+**A day still being published is held back.** Yahoo publishes a day's prices unevenly: on 24 Dec 2026 it had 308 of NIFTY 500's 499 stocks for hours after the close, and a reading taken off them read Oversold (0.406) where the whole index read Neutral (0.428). A last session priced for fewer than 90% of the usual number of constituents is therefore not read yet; the notice rail says which day and how many had come in. NSE's own files are complete when published, so the whole market needs no such rule.
 
 ## Keeping the archive
 

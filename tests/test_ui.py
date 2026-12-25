@@ -207,3 +207,21 @@ def test_two_sessions_opening_at_once_share_one_import():
     second.join(5)
     assert len(made) == 1 and got[0] is got[1] is made[0]      # one import, shared; nothing dropped mid-way
     assert made[0]._code_stamp == 2.0 and "breadth.pipeline" not in modules   # the stale code did go, once
+
+
+def test_no_index_notice_only_where_an_index_was_expected(analysis):
+    """The commodity and currency lists and the ETF 30 are measured on their basket by design; only
+    a universe with an index of its own, and no usable history for it, gets the notice."""
+    import copy
+
+    import app
+    basket = copy.copy(analysis)
+    basket.universe = copy.copy(analysis.universe)
+    basket.universe.kind, basket.universe.benchmark, basket.uses_index = "Commodities", None, False
+    assert not basket.expects_index
+    assert "No index price" not in {n["title"] for n in app.notices_for(basket, basket.asof.date())}
+    assert build_read(basket)["caveat"] is None
+    missing = copy.copy(basket)
+    missing.universe = copy.copy(analysis.universe)        # has an index (benchmark set), none came back
+    assert missing.expects_index
+    assert "No index price" in {n["title"] for n in app.notices_for(missing, missing.asof.date())}

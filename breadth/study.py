@@ -138,9 +138,13 @@ def crossing_evidence(panel: pd.DataFrame, price: pd.Series) -> pd.DataFrame:
 
 
 def recent_crossings(panel: pd.DataFrame, within: int = 10) -> list[tuple[str, int]]:
-    """Crossings in the last ``within`` sessions as (key, sessions ago), newest first."""
+    """Crossings in the last ``within`` sessions as (key, sessions ago), newest first.
+
+    Every crossing, not the cooled-down ones the record counts: the cool-down keeps a re-crossing
+    from counting twice as evidence, but a reading that says breadth climbed out of oversold and
+    leaves out that it fell back in the next day tells the story wrong."""
     out = []
-    for key, flags in events(panel).items():
+    for key, flags in crossings(panel).items():
         tail = flags.to_numpy()[-within:]
         hits = np.flatnonzero(tail)
         if len(hits):

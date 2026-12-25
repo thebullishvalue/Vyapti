@@ -7,7 +7,6 @@ import pandas as pd
 from .indicators import OVERBOUGHT, OVERSOLD
 from .study import CROSSING_VERB, MIN_EVENTS
 
-ZONE_CSS = {"OVERSOLD": "success", "NEUTRAL": "neutral", "OVERBOUGHT": "warning"}
 ZONE_LABEL = {"OVERSOLD": "Oversold", "NEUTRAL": "Neutral", "OVERBOUGHT": "Overbought"}
 ZONE_MEANING = {
     "OVERSOLD": f"Breadth is washed out. Decliners have outnumbered advancers for long enough to push "
@@ -45,12 +44,14 @@ def reading(view: pd.DataFrame, panel: pd.DataFrame, zone_ev: pd.DataFrame, rece
     paras = []
 
     # 1. Where breadth is.
+    # The extreme of the whole stretch: it may have begun before the window on screen.
+    stretch = panel["Relative_Breadth"].loc[:view.index[-1]].iloc[-days:]
     if zone == "OVERSOLD":
-        low = view["Relative_Breadth"].iloc[-days:].min()
+        low = stretch.min()
         where = (f"Relative Breadth is **{rb:.3f}**, below the {OVERSOLD:.2f} oversold line for {_n(days)} "
                  f"(lowest {low:.3f} so far).")
     elif zone == "OVERBOUGHT":
-        high = view["Relative_Breadth"].iloc[-days:].max()
+        high = stretch.max()
         where = (f"Relative Breadth is **{rb:.3f}**, above the {OVERBOUGHT:.2f} overbought line for {_n(days)} "
                  f"(highest {high:.3f} so far).")
     else:

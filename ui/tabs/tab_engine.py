@@ -28,8 +28,8 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from breadth.indicators import OVERBOUGHT, OVERSOLD
-from breadth.study import CROSSING_TEXT, events, forward_returns
+from breadth.indicators import OVERBOUGHT, OVERSOLD, crossings
+from breadth.study import COOLDOWN, CROSSING_TEXT, events, forward_returns
 from ui import charts
 from ui import format as fmt
 from ui.components import (
@@ -69,15 +69,19 @@ def window_stats(view: pd.DataFrame) -> pd.DataFrame:
 
 def crossing_log(a, view: pd.DataFrame) -> pd.DataFrame:
     fwd = forward_returns(a.price)["1M"]
+    counted = events(a.panel)
     rows = []
-    for key, flags in events(a.panel).items():
+    # Every crossing in the window; "In record" says whether the record counts it (a repeat within
+    # the cool-down of the last one does not count again, but it happened).
+    for key, flags in crossings(a.panel).items():
         for d in flags[flags].index:
             if d < view.index[0]:
                 continue
             # The column says "crossing" and the page says "breadth": the row keeps the verb.
             rows.append({"Date": d.date(), "Crossing": CROSSING_TEXT[key].removeprefix("Breadth ").capitalize(),
                          "Rel Breadth": a.panel.at[d, "Relative_Breadth"],
-                         "Index": a.price.get(d, np.nan), "Index 1M later %": fmt.signed(fwd.get(d, np.nan))})
+                         "Index": a.price.get(d, np.nan), "Index 1M later %": fmt.signed(fwd.get(d, np.nan)),
+                         "In record": "Yes" if counted[key].get(d, False) else "Repeat"})
     if not rows:
         return pd.DataFrame()
     return pd.DataFrame(rows).sort_values("Date", ascending=False).reset_index(drop=True)
@@ -104,7 +108,7 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
         icon="activity",
     )
     label = a.index_name if a.uses_index else "EW basket"
-    fig = charts.engine_stack(view, a.price, label, events(a.panel))
+    fig = charts.engine_stack(view, a.price, label, crossings(a.panel))
     render_chart_panel(
         fig, key="engine-stack",
         chip=(zone, ZONE_TONE[zone]),
@@ -153,7 +157,8 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
     render_section_header(
         "Crossing Log",
         "Every time Relative Breadth crossed a zone line in this window, newest first, with the index "
-        "then and a month later. The chart marks oversold crossings; the log lists all four kinds.",
+        "then and a month later. The chart marks oversold crossings; the log lists all four kinds. A repeat "
+        f"came within {COOLDOWN} sessions of the last one and is not counted again in the record.",
         icon="layers", accent="emerald",
     )
     log = crossing_log(a, view)
