@@ -199,6 +199,15 @@ def _to_bytes(frame: pd.DataFrame) -> bytes:
     return buf.getvalue()
 
 
+def _read(rel: str, data: bytes) -> pd.DataFrame:
+    """A stored month; a file that is not one (cut short, or put there by hand) is a store error, so
+    it is reported on the Data page and the run goes on, rather than ending every run."""
+    try:
+        return pd.read_parquet(io.BytesIO(data))
+    except Exception as e:
+        raise StoreError(f"{rel} in the repository could not be read ({type(e).__name__})") from e
+
+
 def _tidy(frame: pd.DataFrame, sort_cols: list[str], text_cols: tuple[str, ...]) -> pd.DataFrame:
     """One session per (date, identity) — the local copy wins — sorted and dictionary-encoded."""
     frame = frame.copy()
@@ -237,15 +246,13 @@ def restore(root: Path, store_name: str, holidays_name: str, sort_cols: list[str
             with ThreadPoolExecutor(max_workers=DOWNLOADERS) as pool:
                 got = list(pool.map(lambda n: (n, *st.fetch(f"{kind}/{n}")), todo))
             hol_raw = st.fetch(f"{kind}/{HOLIDAYS_FILE}")[0] if HOLIDAYS_FILE in listing else None
+            shards = [(n, _read(f"{kind}/{n}", data), sha) for n, data, sha in got if data is not None]
         except StoreError as e:
             state.error = str(e)
             log.error(f"Archive restore failed ({kind}): {e}")
             return                                   # carry on with the local store and NSE
         frames = []
-        for name, data, sha in got:
-            if data is None:
-                continue
-            shard = pd.read_parquet(io.BytesIO(data))
+        for name, shard, sha in shards:
             frames.append(shard)
             state.shas[name] = sha
             state.held[_month(name)] = int(pd.to_datetime(shard["date"]).nunique())
@@ -288,7 +295,10 @@ def save(root: Path, store_name: str, holidays_name: str, frame: pd.DataFrame, s
     shards = {}
     for m in stale:
         first = pd.Timestamp(f"{m}-01")
-        shards[m] = frame[(dates >= first) & (dates < first + pd.offsets.MonthBegin(1))]
+        # With the sha this frame was compared against. Two runs can save the same month in turn; the
+        # second used to name the sha the first had just written and replace its sessions with fewer.
+        shards[m] = (frame[(dates >= first) & (dates < first + pd.offsets.MonthBegin(1))],
+                     state.shas.get(f"{m}.parquet"))
 
     def push():
         with _push_lock:
@@ -306,21 +316,21 @@ def _push(st: GitHubStore, state: _State, store_name: str, shards: dict, holiday
           sort_cols: list[str], text_cols: tuple[str, ...]) -> None:
     kind = _kind(store_name)
     try:
-        for m, shard in shards.items():
+        for m, (shard, seen) in shards.items():
             name = f"{m}.parquet"
             shard = _tidy(shard, sort_cols, text_cols)
             for _ in range(3):
                 try:
-                    sha = st.put(f"{kind}/{name}", _to_bytes(shard), state.shas.get(name),
+                    sha = st.put(f"{kind}/{name}", _to_bytes(shard), seen,
                                  f"Vyapti: {kind} {m} ({shard['date'].nunique()} sessions)")
                     break
                 except StoreConflict:
                     # Another server saved this month first: keep both — sessions are only added.
                     data, sha = st.fetch(f"{kind}/{name}")
                     if data is not None:
-                        shard = _tidy(pd.concat([shard, pd.read_parquet(io.BytesIO(data))], ignore_index=True),
+                        shard = _tidy(pd.concat([shard, _read(f"{kind}/{name}", data)], ignore_index=True),
                                       sort_cols, text_cols)
-                    state.shas[name] = sha
+                    seen = sha
             else:
                 raise StoreError(f"{kind}/{name} kept changing in the repository")
             state.shas[name], state.held[m] = sha, int(shard["date"].nunique())
@@ -339,8 +349,9 @@ def _push(st: GitHubStore, state: _State, store_name: str, shards: dict, holiday
         state.error, state.saved_at = None, pd.Timestamp.now(tz="Asia/Kolkata")   # read in IST, as the app's clock
         if shards:
             log.info(f"Archive saved ({kind}): {', '.join(shards)} to {st.repo}.")
-    except StoreError as e:
-        state.error = str(e)                          # the next run tries again: those months are still short
+    except Exception as e:                            # noqa: BLE001 — a thread's exception is seen by no one
+        # The next run tries again: those months are still short.
+        state.error = str(e) if isinstance(e, StoreError) else f"{type(e).__name__} while saving"
         log.error(f"Archive save failed ({kind}): {e}")
 
 

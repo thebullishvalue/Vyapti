@@ -193,3 +193,31 @@ def test_the_data_page_says_where_the_archive_is_kept_in_ist_and_in_months(gh, t
     assert "last saved 14 Dec 19:41 IST" in archive_home_note({**base, "months": 3, "saved_at": utc})
     bad = archive_home_note({**base, "months": 3, "error": "GitHub said <b>403</b>"})
     assert "&lt;b&gt;403&lt;/b&gt;" in bad and "<b>" not in bad
+
+
+def test_two_saves_of_one_month_in_turn_keep_the_longer(gh, tmp_path, monkeypatch):
+    """Two runs that both compared themselves with the repository, then saved one after the other: the
+    second named the sha the first had just written, and replaced its month with fewer sessions."""
+    fresh_disk(monkeypatch, tmp_path)
+    cols, text = ["date", "isin"], ("symbol", "isin", "series")
+    day = fake_nse([])
+    week = bc.weekdays(dt.date(2026, 11, 2), dt.date(2026, 11, 6))
+    full = pd.concat([day(d).assign(date=pd.Timestamp(d)) for d in week])
+    short = full[full["date"] < "2026-11-06"]
+    remote._push_lock.acquire()                            # both compare first …
+    try:
+        for frame in (full, short):
+            remote.save(tmp_path, bc.STORE, "holidays.txt", frame, cols, text)
+    finally:
+        remote._push_lock.release()                        # … then save in turn
+    remote.wait()
+    assert pd.read_parquet(io.BytesIO(gh.files["archive/sessions_v2/2026-11.parquet"]))["date"].nunique() == 5
+
+
+def test_an_unreadable_month_is_reported_and_the_run_goes_on(gh, tmp_path, monkeypatch):
+    gh.files["archive/sessions_v2/2026-11.parquet"] = b"not a parquet file"
+    fresh_disk(monkeypatch, tmp_path)
+    out = bc.load_archive(dt.date(2026, 11, 2), dt.date(2026, 11, 6), fetch=fake_nse([]), today=dt.date(2026, 11, 28))
+    remote.wait()
+    assert out["date"].nunique() == 5 and "could not be read" in remote.status()["error"]
+    assert gh.files["archive/sessions_v2/2026-11.parquet"] == b"not a parquet file"     # nothing saved blind

@@ -118,8 +118,8 @@ US_INDEX_SIZE_BOUNDS = {"S&P 500": (480, 520), "DOW JONES": (28, 32), "NASDAQ 10
 
 # Yahoo Finance tickers for each index level (verified Nov 2026). Indexes not
 # listed here (NIFTY MIDCAP 100, NIFTY SMLCAP 100, NIFTY MEDIA have no usable
-# Yahoo history) use the equal-weight composite of their constituents, as does
-# any benchmark that fails to download.
+# Yahoo history) take their level from NSE's index archive (pipeline.ARCHIVE_INDEX).
+# Any benchmark that fails to download is replaced by the equal-weight composite.
 BENCHMARKS = {
     "NIFTY 50": "^NSEI", "NIFTY NEXT 50": "^NSMIDCP", "NIFTY 100": "^CNX100",
     "NIFTY 200": "^CNX200", "NIFTY 500": "^CRSLDX", "NIFTY MIDCAP 50": "^NSEMDCP50",
@@ -156,7 +156,7 @@ COMMODITIES_META = {
     "ZS=F": ("Soybeans", "Grains & Oilseeds"), "ZM=F": ("Soybean Meal", "Grains & Oilseeds"),
     "ZL=F": ("Soybean Oil", "Grains & Oilseeds"),
     "CT=F": ("Cotton", "Softs"), "KC=F": ("Coffee", "Softs"), "SB=F": ("Sugar", "Softs"),
-    "CC=F": ("Cocoa", "Softs"), "OJ=F": ("Orange Juice", "Softs"), "LBS=F": ("Lumber", "Softs"),
+    "CC=F": ("Cocoa", "Softs"), "OJ=F": ("Orange Juice", "Softs"), "LBR=F": ("Lumber", "Softs"),
     "LE=F": ("Live Cattle", "Livestock"), "HE=F": ("Lean Hogs", "Livestock"), "GF=F": ("Feeder Cattle", "Livestock"),
 }
 
@@ -171,7 +171,7 @@ CURRENCY_META = {
     "USDJPY=X": ("JPY", "G10", True), "USDCHF=X": ("CHF", "G10", True),
     "USDCAD=X": ("CAD", "G10", True),
     "USDINR=X": ("INR", "Asia", True), "USDSGD=X": ("SGD", "Asia", True),
-    "USDHKD=X": ("HKD", "Asia", True), "USDCNH=X": ("CNH", "Asia", True),
+    "USDHKD=X": ("HKD", "Asia", True), "USDCNY=X": ("CNY", "Asia", True),
     "USDKRW=X": ("KRW", "Asia", True),
     "USDZAR=X": ("ZAR", "EM ex-Asia", True), "USDMXN=X": ("MXN", "EM ex-Asia", True),
     "USDTRY=X": ("TRY", "EM ex-Asia", True), "USDBRL=X": ("BRL", "EM ex-Asia", True),

@@ -134,8 +134,8 @@ def render(a) -> None:
     # ── 4 · EVENTS ────────────────────────────────────────────────────────
     render_section_header(
         "Oversold Episodes",
-        f"Every stretch of oversold breadth since {since}, newest first. Stretches fewer than "
-        f"{EPISODE_GAP} sessions apart are one episode.",
+        f"Every stretch of oversold breadth since {since}, newest first. Stretches with fewer "
+        f"than {EPISODE_GAP} sessions between them are one episode.",
         icon="layers", accent="emerald",
     )
     ep = episode_table(a)

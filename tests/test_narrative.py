@@ -16,7 +16,8 @@ def view(rb, cb, rel=0.1, zone=None, days=3, trend="RISING", adv=300, dec=200):
 
 
 ZEV = pd.DataFrame({"Time_%": [5, 45, 50]}, index=["OVERSOLD", "NEUTRAL", "OVERBOUGHT"])
-CEV = pd.DataFrame({"N_1M": [20, 20, 60, 4], "Up_1M_%": [70, 65, 62, 60], "Avg_1M_%": [2.5, 1.8, 1.0, 0.5]},
+CEV = pd.DataFrame({"Times": [21, 21, 61, 5],
+                    "N_1M": [20, 20, 60, 4], "Up_1M_%": [70, 65, 62, 60], "Avg_1M_%": [2.5, 1.8, 1.0, 0.5]},
                    index=["OS_IN", "OS_OUT", "OB_IN", "OB_OUT"])
 BASE = pd.Series({"Up_1M_%": 62.0, "Avg_1M_%": 1.0})
 
@@ -62,4 +63,24 @@ def test_percentile_wording():
 def test_watch_says_when_a_crossing_is_too_rare_to_read():
     v = view(0.52, 0.51, rel=0.3)
     exit_item = narrative.watch(v, CEV, BASE, "IDX")[1]
-    assert "only 4 times before here, too few to read" in exit_item and "%" not in exit_item.split("0.50.")[1]
+    assert "It has happened 5 times before here" in exit_item and "%" not in exit_item.split("0.50.")[1]
+
+
+def test_a_crossing_too_recent_to_measure_is_not_said_never_to_have_happened():
+    from breadth.narrative import _evidence
+    cev = CEV.copy()
+    key = cev.index[0]
+    cev.loc[key, ["Times", "N_1M"]] = [1, 0]
+    said = _evidence(cev, BASE, key, "X")
+    assert "not happened" not in said and "happened 1 time before" in said
+    cev.loc[key, "Times"] = 0
+    assert "has not happened before" in _evidence(cev, BASE, key, "X")
+
+
+def test_neutral_is_read_from_the_zone_it_left_last():
+    """Out of oversold nine sessions ago, up through overbought and out of that yesterday: breadth is
+    cooling off from overbought, not 'holding its move out of oversold'."""
+    v = view(0.48, 0.47, zone="NEUTRAL")
+    recent = [("OB_OUT", 1), ("OB_IN", 4), ("OS_OUT", 9)]
+    said = text(narrative.reading(v, v, ZEV, recent, "Stocks"))
+    assert "from overbought" in said and "move out of oversold" not in said

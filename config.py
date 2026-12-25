@@ -34,6 +34,3 @@ DEFAULT_TIMEFRAME = "6M"
 #: Years of history the record is judged on, offered in the rail.
 EVIDENCE_YEARS = {"3 years": 3, "5 years": 5, "10 years": 10}
 DEFAULT_EVIDENCE = "5 years"
-
-#: Sessions old before the command bar's freshness chip turns to a warning.
-STALE_DATA_DAYS = 4

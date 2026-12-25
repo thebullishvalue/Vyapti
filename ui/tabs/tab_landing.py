@@ -53,7 +53,7 @@ _SYSTEM_PANELS = (
      "history. Samples are counted in separate episodes, and nothing uses information from after "
      "its own date.",
      (("Horizons", " and ".join(f"{h} sessions" for h in HORIZONS.values())),
-      ("Unit", f"Episodes · stretches < {EPISODE_GAP} sessions apart merge"),
+      ("Unit", f"Episodes · gaps < {EPISODE_GAP} sessions merge"),
       ("Baseline", "Any session, same history"))),
 )
 

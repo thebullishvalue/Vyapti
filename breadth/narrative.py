@@ -18,6 +18,9 @@ ZONE_MEANING = {
 }
 
 
+MAX_STEPS = 4        # more crossings than this in two weeks are counted, not listed
+
+
 def _n(n: int, word: str = "session") -> str:
     return f"{n} {word}{'s' if n != 1 else ''}"
 
@@ -40,7 +43,7 @@ def reading(view: pd.DataFrame, panel: pd.DataFrame, zone_ev: pd.DataFrame, rece
     days = int(last["Days_In_Zone"])
     improving = last["Direction"] == "IMPROVING"
     mom_pos = last["Momentum"] == "POSITIVE"
-    recent_keys = {k for k, _ in recent}
+    left = next((k for k, _ in recent if k.endswith("_OUT")), None)     # newest first: the last zone left
     paras = []
 
     # 1. Where breadth is.
@@ -61,8 +64,12 @@ def reading(view: pd.DataFrame, panel: pd.DataFrame, zone_ev: pd.DataFrame, rece
     where += (f" That is higher than {pct:.0f}% of sessions since {since}." if pct >= 50 else
               f" That is lower than {100 - pct:.0f}% of sessions since {since}.")
     if recent:
-        steps = [f"{CROSSING_VERB[k]} ({_ago(ago)})" for k, ago in sorted(recent, key=lambda t: -t[1])]
-        where += " Over the last two weeks breadth " + ", then ".join(steps) + "."
+        if len(recent) > MAX_STEPS:
+            where += (f" Breadth has crossed a zone line {len(recent)} times in the last two weeks; most recently it "
+                      f"{CROSSING_VERB[recent[0][0]]} ({_ago(recent[0][1])}).")
+        else:
+            steps = [f"{CROSSING_VERB[k]} ({_ago(ago)})" for k, ago in reversed(recent)]
+            where += " Over the last two weeks breadth " + ", then ".join(steps) + "."
     if zone == "OVERBOUGHT" and zone_ev.loc["OVERBOUGHT", "Time_%"] >= 35:
         where += (f" In this market breadth has been above {OVERBOUGHT:.2f} "
                   f"{zone_ev.loc['OVERBOUGHT', 'Time_%']:.0f}% of the time, so overbought readings are common.")
@@ -88,10 +95,10 @@ def reading(view: pd.DataFrame, panel: pd.DataFrame, zone_ev: pd.DataFrame, rece
                "There is no sign of a turn yet; oversold readings can deepen before they recover.")
     elif zone == "OVERBOUGHT":
         ctx = "Strength is broad and still building." if improving else "Strength is broad but starting to fade."
-    elif "OS_OUT" in recent_keys:
+    elif left == "OS_OUT":
         ctx = ("The move out of oversold is holding." if improving else
                "The move out of oversold is stalling; a slip back below the line would undo it.")
-    elif "OB_OUT" in recent_keys:
+    elif left == "OB_OUT":
         ctx = ("Breadth is firming again after cooling off from overbought." if improving else
                "Breadth is cooling off from overbought.")
     else:
@@ -112,12 +119,13 @@ def reading(view: pd.DataFrame, panel: pd.DataFrame, zone_ev: pd.DataFrame, rece
 
 def _evidence(cev: pd.DataFrame, base: pd.Series, key: str, index_name: str) -> str:
     row = cev.loc[key]
-    n = int(row["N_1M"])
-    if n == 0:
+    n, times = int(row["N_1M"]), int(row["Times"])
+    if times == 0:
         return " It has not happened before in this history."
     if n < MIN_EVENTS:
-        return f" It has happened only {n} time{'s' if n != 1 else ''} before here, too few to read."
-    return (f" Of the {int(row['N_1M'])} past times, {index_name} was higher a month later in "
+        return (f" It has happened {_n(times, 'time')} before here, {n} of them long enough ago to have a month of "
+                f"follow-through: too few to read.")
+    return (f" Of the {n} past times, {index_name} was higher a month later in "
             f"{row['Up_1M_%']:.0f}% (average {row['Avg_1M_%']:+.1f}%), against {base['Up_1M_%']:.0f}% "
             f"(average {base['Avg_1M_%']:+.1f}%) for any month.")
 

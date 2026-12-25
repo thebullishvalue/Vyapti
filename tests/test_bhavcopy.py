@@ -369,3 +369,45 @@ def test_the_record_starts_where_its_reference_index_does():
     a = build_analysis(uni, data, dt.date(2025, 11, 20), dt.date(2026, 11, 20))
     assert a.panel.index[0] == late and a.price.notna().all()
     assert a.zone_evidence.loc["ALL", "Sessions"] == len(a.panel)
+
+
+def _rows(isin, symbol, days, close=100.0):
+    return pd.DataFrame({"date": days, "symbol": symbol, "isin": isin, "series": "EQ", "close": close,
+                         "prev_close": 99.0, "volume": 1})
+
+
+def test_a_split_brings_a_new_isin_and_the_security_stays_one():
+    days = pd.bdate_range("2026-01-01", periods=60)
+    long = pd.concat([
+        _rows("INE335Y01012", "IRCTC", days[:30]), _rows("INE335Y01020", "IRCTC", days[30:]),
+        _rows("INE224E01028", "GATECH", days[:20]), _rows("INE224E01044", "GATECH", days[20:]),
+        _rows("INE224E01036", "GATECHDVR", days),                                 # trades beside it throughout
+        _rows("INF109KC1N67", "ICICITECH", days[:25]), _rows("INF109KC16I6", "ICICITECH", days[25:]),
+        _rows("INF000A01AA1", "REUSED", days[:5]), _rows("INF000B01BB2", "REUSED", days[40:]),   # another fund
+    ]).sort_values(["date", "isin"])
+    assert bc.one_identity(long) == {"INE335Y01012": "INE335Y01020", "INE224E01028": "INE224E01044",
+                                     "INF109KC1N67": "INF109KC16I6"}
+    m = bc.to_matrices(long, shares_only=True)
+    assert sorted(m.price.columns) == ["INE224E01036", "INE224E01044", "INE335Y01020"]
+    assert m.price.notna().all().all()
+    # a list keeps the ISIN it names, whether that is the current one or one since superseded
+    for named in ("INF109KC16I6", "INF109KC1N67"):
+        assert bc.to_matrices(long, isins=[named]).price[named].notna().all()
+
+
+def test_a_day_nse_refuses_does_not_throw_away_the_days_it_served(tmp_path, monkeypatch):
+    monkeypatch.setenv("VYAPTI_CACHE", str(tmp_path))
+    bad, calls = dt.date(2026, 9, 9), []
+
+    def fetch(day, session=None):
+        calls.append(day)
+        if day == bad and len(calls) < 20:
+            raise ConnectionError("NSE did not serve 09 Sep 2026 after 3 attempts")
+        return bc.parse(udiff_csv([("AAA", "INE000A01011", "EQ", 100 + day.day, 100)]))
+
+    span = dt.date(2026, 9, 1), dt.date(2026, 9, 14)
+    with pytest.raises(ConnectionError, match="9 sessions that did arrive are kept"):
+        bc.load_archive(*span, fetch=fetch, today=dt.date(2026, 11, 28))
+    calls[:] = [None] * 20
+    assert bc.load_archive(*span, fetch=fetch, today=dt.date(2026, 11, 28))["date"].nunique() == 10
+    assert calls[20:] == [bad]

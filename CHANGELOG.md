@@ -7,6 +7,56 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.10.0] — 2026-12-25 — *The second audit*
+Every file read again from scratch, 3.9.0's own changes included, and each suspicion tested on real data.
+NSE ALL's counts, zones and record are identical before and after.
+
+### Fixed: the data
+- **A company stays one company through a split.** NSE gives a security a new ISIN when it splits, and the
+  archive read it as another company: about 280 companies in five years were cut in two. The earlier half had
+  no industry (92 were missing from their sector's history), the later no month-ago price, and "3,086 listed
+  over the history" was really 2,787. Five of the ETF 30 lost their history before a split, so that record
+  starts in Dec 2021, not Jun 2022, and its oversold reading is now *Mixed*, not *Normal*.
+- **Oil below zero.** WTI settled at −37.63 on 20 Apr 2020. Dividing by it counted the next day's rise as a
+  127% decline, and both days distorted the commodity basket. A move to or from such a price is not counted.
+- **Lumber and the yuan are back.** Yahoo has no history under `LBS=F` and `USDCNH=X`; they are `LBR=F` (from
+  Aug 2022) and `USDCNY=X`.
+- **An index that stops is not carried to the end of the record** as a market that never moved. Its last close is
+  carried five sessions at most; an index with none at the end gives way to the basket.
+- **Held back, but not for long.** 3.9.0 could keep a small index waiting ten sessions if a few of its names were
+  suspended. At most two sessions are held back; a longer shortfall is read as it is.
+
+### Fixed: the words
+- The reading lists every crossing of the last two weeks. 3.9.0 still told only the latest of each kind.
+- After a fall from overbought, a neutral reading could say "the move out of oversold is holding" because of an
+  older crossing. It is read from the zone breadth left last.
+- "It has not happened before in this history" was also said of a crossing less than a month old.
+- "Higher 41% of the time, by −0.8% on average" is now "with an average move of −0.8%".
+
+### Fixed: the app and the CLI
+- **Re-run analysis runs again.** With nothing changed in the rail it showed the stored result.
+- **A failed constituent fetch is no longer kept for an hour.** The substitute list, or a whole market with no
+  industries, outlasted the outage. Refresh data now fetches constituents again too.
+- **The CLI prints the notices the app shows** (substitute constituents, held-back day…), and `--universe
+  "US Indexes"` without `--index` reads the S&P 500 instead of failing.
+
+### Fixed: the archive
+- A day NSE refuses still fails the run, but the sessions that did arrive are kept, so the next run does not
+  download them all again.
+- Two runs saving the same month in turn could replace it in the repository with fewer sessions. The second is
+  now merged.
+- An unreadable month in the repository is reported on the Data page; it used to end every run.
+
+### Added
+- **"Session still trading"**, a notice when a Yahoo market is read before its close.
+
+### Checked, no change needed
+- Yahoo's levels for the 13 NIFTY indexes read from it match NSE's own closes over ten years (largest
+  difference 0.2%, on one day). No secret has been committed.
+- CI lints the app's code, not the shared family skill under `.claude/`, whose scripts had failed it.
+
+---
+
 ## [3.9.0] — 2026-12-25 — *The audit*
 A full audit of the engine, the data and the pages against live data. What it found, and what changed:
 

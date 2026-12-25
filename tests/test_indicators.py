@@ -149,3 +149,10 @@ def test_a_zone_first_read_after_warm_up_is_not_a_crossing():
                      index=pd.bdate_range("2026-01-01", periods=6))
     c = {k: list(np.flatnonzero(v.to_numpy())) for k, v in ind.crossings(z).items()}
     assert c == {"OS_IN": [], "OS_OUT": [4], "OB_IN": [5], "OB_OUT": []}
+
+
+def test_a_price_at_or_below_zero_has_no_percentage_move():
+    """WTI, April 2020: 18.27, −37.63, 10.01. The rise back was counted as a decline of 127%."""
+    idx = pd.bdate_range("2020-04-17", periods=4)
+    r = ind.daily_returns(pd.DataFrame({"CL": [18.27, -37.63, 10.01, 13.78]}, index=idx))["CL"]
+    assert r.iloc[1:3].isna().all() and r.iloc[3] == pytest.approx(13.78 / 10.01 - 1)

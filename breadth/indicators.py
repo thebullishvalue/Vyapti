@@ -70,9 +70,12 @@ def oscillators(adv: pd.Series, dec: pd.Series) -> pd.DataFrame:
 
 
 def daily_returns(close: pd.DataFrame) -> pd.DataFrame:
-    """Per-asset returns, only on sessions where the asset printed."""
+    """Per-asset returns, only on sessions where the asset printed.
+
+    A move from or to a price at or below zero has no percentage: WTI settled at −37.63 on 20 Apr
+    2020, and dividing by it read that day as −306% and the next day's RISE as −127%, a decline."""
     ref = close.ffill(limit=MAX_GAP).shift(1)
-    return (close / ref - 1).where(close.notna())
+    return (close / ref - 1).where((close > 0) & (ref > 0))
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -236,12 +239,14 @@ def sector_snapshot(sector_osc: dict, date) -> pd.DataFrame:
 
 
 def stock_snapshot(close: pd.DataFrame, date, names=None, sectors=None, prices: pd.DataFrame | None = None,
-                   symbols: dict | None = None) -> pd.DataFrame:
+                   symbols: dict | None = None, returns: pd.DataFrame | None = None) -> pd.DataFrame:
     """Per-stock day and 1-month move on ``date``.
 
     Moves come from ``close`` (which may be a return-chained level); ``prices``, when given, is
     the actual closing price shown in the Price column, and ``symbols`` maps a column to the
-    symbol a reader knows it by (an ISIN-keyed universe).
+    symbol a reader knows it by (an ISIN-keyed universe). ``returns``, when given, are the
+    exchange's own session returns: the day's move the counts were made from, known even for a
+    company that had not traded for weeks.
     """
     close = normalize_index(close)
     cols = ["Symbol", "Name", "Sector", "Price", "Day_%", "Month_%"]
@@ -254,13 +259,14 @@ def stock_snapshot(close: pd.DataFrame, date, names=None, sectors=None, prices: 
     prev = filled.iloc[pos - 1] if pos > 0 else level * np.nan
     month = filled.iloc[pos - 21] if pos >= 21 else level * np.nan
     shown = level if prices is None else normalize_index(prices).reindex(columns=close.columns).loc[date]
+    day = level / prev - 1 if returns is None else normalize_index(returns).reindex(columns=close.columns).loc[date]
     names, sectors, symbols = names or {}, sectors or {}, symbols or {}
     snap = pd.DataFrame({
         "Symbol": [symbols.get(c, str(c).removesuffix(".NS")) for c in close.columns],
         "Name": [names.get(c, "") for c in close.columns],
         "Sector": [sectors.get(c) or "Unclassified" for c in close.columns],
         "Price": shown.where(level.notna()).to_numpy(),
-        "Day_%": ((level / prev - 1) * 100).to_numpy(),
+        "Day_%": (day * 100).to_numpy(),
         "Month_%": ((level / month - 1) * 100).to_numpy(),
     })
     return snap[snap["Price"].notna()].sort_values("Day_%", ascending=False).reset_index(drop=True)

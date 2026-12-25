@@ -31,21 +31,26 @@ class MarketData:
 #: has a price for it: Yahoo publishes a day's bars unevenly, and a reading taken off the first 60%
 #: to arrive is a reading of whichever names came first, not of the index.
 COMPLETE_SHARE = 0.9
+#: At most this many sessions are held back. A day is published within hours; a shortfall that lasts
+#: is a real one (names suspended or renamed), and the reading must not stay behind waiting for it.
+MAX_HELD_BACK = 2
 
 
 def hold_back_incomplete(close: pd.DataFrame, share: float = COMPLETE_SHARE) -> tuple[pd.DataFrame, list]:
     """Drop trailing sessions priced for fewer than ``share`` of the usual count (the median of the
     20 sessions before). Only the tail: a gap inside the history is the market's, already handled by
     the thin-session rule; at the end it is a day still being published."""
-    held = []
+    held, full = [], close
     counts = close.notna().sum(axis=1)
-    while len(close) > 21:
+    while len(close) > 21 and len(held) <= MAX_HELD_BACK:
         usual = float(counts.iloc[-21:-1].median())
         n = int(counts.iloc[-1])
         if n >= share * usual:
             break
         held.append((close.index[-1], n, int(usual)))
         close, counts = close.iloc[:-1], counts.iloc[:-1]
+    if len(held) > MAX_HELD_BACK:
+        return full, []
     return close, held[::-1]
 
 

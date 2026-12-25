@@ -10,6 +10,7 @@ import pandas as pd
 from . import bhavcopy, narrative, study
 from . import indicators as ind
 from .data import WARMUP_CALENDAR_DAYS, MarketData, download_market_data
+from .notices import still_trading
 from .universe import COMMODITIES, CURRENCY, INDIA, US, Universe, resolve_universe
 
 #: India indexes Yahoo has no usable history for, read from NSE's own index archive instead. A name
@@ -20,6 +21,7 @@ ARCHIVE_INDEX = {
     "NIFTY SMLCAP 100": ("NIFTY FREE FLOAT SMALLCAP 100", "NIFTY SMALLCAP 100"),
     "NIFTY MEDIA": ("NIFTY MEDIA",),
 }
+MAX_INDEX_GAP = 5           # sessions an index's last close is carried over days it did not print
 
 
 @dataclass
@@ -41,6 +43,7 @@ class Analysis:
     sector_osc: dict
     sectors: pd.DataFrame
     stocks: pd.DataFrame
+    live: bool = False           # the latest session was still trading when its prices were taken
 
     @property
     def last(self) -> pd.Series:
@@ -78,8 +81,10 @@ def history_start(start_date: datetime.date, end_date: datetime.date, years: int
 def _reference(universe: Universe, data: MarketData, panel: pd.DataFrame) -> tuple[pd.Series, str, bool]:
     b = data.benchmark
     if b is not None and len(b.dropna()):
-        s = b.reindex(panel.index.union(b.index)).ffill().reindex(panel.index)
-        if s.notna().mean() > 0.9:
+        # Carried over a short gap only: an index that stopped would otherwise stand still to the end
+        # of the record and read as a market that never moved again.
+        s = b.dropna().reindex(panel.index.union(b.index)).ffill(limit=MAX_INDEX_GAP).reindex(panel.index)
+        if s.notna().mean() > 0.9 and pd.notna(s.iloc[-1]):
             return s, universe.benchmark_name or universe.name, True
     if universe.kind == COMMODITIES:
         name = "the equal-weighted commodity basket"
@@ -134,7 +139,8 @@ def build_analysis(universe: Universe, data: MarketData, start_date, end_date, p
         oversold_episodes=study.episodes(hist, "OVERSOLD", price),
         sector_osc=sector_osc, sectors=ind.sector_snapshot(sector_osc, view.index[-1]),
         stocks=ind.stock_snapshot(data.close, view.index[-1], universe.names, universe.sectors, prices=data.price,
-                                  symbols=universe.symbols),
+                                  symbols=universe.symbols, returns=data.returns),
+        live=still_trading(universe, view.index[-1]),
     )
 
 

@@ -19,7 +19,7 @@ from .indicators import ZONES, crossings
 
 HORIZONS = {"1M": 21, "3M": 63}
 COOLDOWN = 10            # sessions: a crossing within this many sessions of the previous one is ignored
-EPISODE_GAP = 10         # sessions: zone stretches closer than this are one episode
+EPISODE_GAP = 10         # sessions: zone stretches with fewer than this many between them are one episode
 # ── How much evidence a verdict needs ───────────────────────────────────────
 # A zone needs enough separate episodes AND enough sessions with a full month
 # of follow-through: a handful of sessions from a few episodes cannot carry a
@@ -72,7 +72,8 @@ def events(panel: pd.DataFrame) -> dict[str, pd.Series]:
 
 
 def episode_spans(inzone: np.ndarray, gap: int = EPISODE_GAP) -> list[tuple[int, int]]:
-    """(first, last) positions of zone stretches, merging stretches separated by < ``gap`` sessions."""
+    """(first, last) positions of zone stretches; stretches with fewer than ``gap`` sessions between
+    them are one."""
     spans = []
     for i in np.flatnonzero(inzone):
         if spans and i - spans[-1][1] <= gap:
@@ -146,10 +147,9 @@ def recent_crossings(panel: pd.DataFrame, within: int = 10) -> list[tuple[str, i
     out = []
     for key, flags in crossings(panel).items():
         tail = flags.to_numpy()[-within:]
-        hits = np.flatnonzero(tail)
-        if len(hits):
-            out.append((key, int(len(tail) - 1 - hits[-1])))
-    return sorted(out, key=lambda t: t[1])
+        out += [(key, int(len(tail) - 1 - i)) for i in np.flatnonzero(tail)]
+    # On a day breadth leaves one zone for the other, it left before it arrived.
+    return sorted(out, key=lambda t: (t[1], t[0].endswith("_OUT")))
 
 
 @dataclass
@@ -207,8 +207,8 @@ def verdict(zev: pd.DataFrame, zone: str, index_name: str, since: pd.Timestamp) 
     article = "an" if zone[0] in "AEIOU" else "a"
     core = (f"Since {since:%b %Y}, breadth has been {zone.lower()} in {eps} separate episodes "
             f"({row['Time_%']:.0f}% of sessions). One month after {article} {zone.lower()} session, {index_name} was "
-            f"higher {row['Up_1M_%']:.0f}% of the time, by {row['Avg_1M_%']:+.1f}% on average. After any session: "
-            f"higher {base['Up_1M_%']:.0f}% of the time, by {base['Avg_1M_%']:+.1f}%.")
+            f"higher {row['Up_1M_%']:.0f}% of the time, with an average move of {row['Avg_1M_%']:+.1f}%. After any "
+            f"session: higher {base['Up_1M_%']:.0f}% of the time, average {base['Avg_1M_%']:+.1f}%.")
     label = judge(row, base)
     tail = {"FAVOURABLE": " The index has usually done better than normal from here.",
             "UNFAVOURABLE": " The index has usually done worse than normal from here.",

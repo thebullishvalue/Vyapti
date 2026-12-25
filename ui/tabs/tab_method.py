@@ -13,6 +13,7 @@ import html as html_mod
 import streamlit as st
 
 from breadth.bhavcopy import ACTION_MOVE
+from breadth.data import COMPLETE_SHARE
 from breadth.indicators import (
     DIRECTION_BAND,
     FIB_PERIODS,
@@ -64,14 +65,16 @@ COUNTING = (
     ("Who counts", "Only constituents that traded that session"),
     ("Gaps", f"The previous close is carried across gaps of up to {MAX_GAP} sessions"),
     ("Thin sessions", f"Dropped when fewer than max({MIN_ASSETS_PER_DAY}, {MIN_COVERAGE:.0%} of the "
-                      f"constituents listed that day) traded"),
+                      f"constituents listed that day) traded; a list smaller than {MIN_ASSETS_PER_DAY} needs all of it"),
+    ("Unfinished sessions", f"Yahoo publishes a day unevenly: a latest session priced for fewer than "
+                            f"{COMPLETE_SHARE:.0%} of the usual constituents is not read until the rest arrive"),
     ("Whole market", f"NSE ALL is read from NSE's daily bhavcopies: main-board company shares (series EQ and BE), "
                      f"no ETFs or rights entitlements. Each company's close is counted against the exchange's "
                      f"own previous close, and a move beyond {ACTION_MOVE:.0%} is set aside as a split, bonus or "
                      f"listing day. It is judged against NIFTY TOTAL MARKET from NSE's index archive (NIFTY 500 "
                      f"for a record older than that index)"),
     ("ETF 30", "Thirty ETFs from the Samhita portfolio sheet, read from the same archive by ISIN, so an ETF "
-               "that changed symbol keeps its whole history; measured on their equal-weighted basket"),
+               "that changed symbol, or ISIN at a split, keeps its whole history; measured on their equal-weighted basket"),
 )
 
 OSCILLATORS = (
@@ -99,7 +102,7 @@ RECORD = (
     ("Horizons", " and ".join(f"{k} ({v} sessions)" for k, v in HORIZONS.items())),
     ("Zones", "Every session grouped by its zone; forward index return measured from that session"),
     ("Crossings", f"Measured from the crossing day; a repeat within {COOLDOWN} sessions is not counted"),
-    ("Episodes", f"Zone stretches fewer than {EPISODE_GAP} sessions apart count as one"),
+    ("Episodes", f"Zone stretches with fewer than {EPISODE_GAP} sessions between them count as one"),
     ("Enough evidence", f"A zone needs {MIN_EPISODES} episodes and {MIN_SESSIONS} sessions with a month of "
                         f"follow-through; a crossing needs {MIN_EVENTS} past occurrences. Otherwise: too few"),
     ("Better / worse", f"The average move leans once it differs by {EDGE_PTS} pts, the hit rate once it differs "

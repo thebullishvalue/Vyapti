@@ -100,7 +100,7 @@ def test_india_market_leads_the_universe_list_and_the_cli_default_is_unchanged(m
     cli.main([])
     assert seen == {"kind": uv.INDIA, "index": "NIFTY 500"}  # the CLI's default is unchanged
     cli.main(["--universe", uv.INDIA_MARKET])
-    assert seen == {"kind": uv.INDIA_MARKET, "index": None}
+    assert seen == {"kind": uv.INDIA_MARKET, "index": uv.NSE_ALL}
     cli.main(["--universe", uv.US, "--index", "DOW JONES"])
     assert seen == {"kind": uv.US, "index": "DOW JONES"}
 
@@ -131,3 +131,32 @@ def test_an_india_index_without_yahoo_history_takes_nse_archive_level(monkeypatc
     out = pipeline.load_data(u, datetime.date(2024, 1, 1), datetime.date(2026, 11, 20), download=lambda *a, **k: data)
     assert out.benchmark_source == "NSE index archive" and len(out.benchmark) == len(dates)
     assert out.benchmark.iloc[0] == 100.0 and out.benchmark.iloc[-1] == 101.0   # renamed series followed back
+
+
+def test_an_index_that_stopped_is_not_carried_to_the_end():
+    """A benchmark whose last close is months old read as a market that never moved again."""
+    uni, data = make_market()
+    data.benchmark = data.benchmark.iloc[:-40]             # still over 90% of the record
+    a = build_analysis(uni, data, datetime.date(2025, 11, 20), datetime.date(2026, 11, 20))
+    assert not a.uses_index and a.price.notna().all()
+
+
+def test_a_lasting_shortfall_is_read_not_held_back():
+    from breadth.data import MAX_HELD_BACK, hold_back_incomplete
+    close = pd.DataFrame(100.0, index=pd.bdate_range("2026-10-01", periods=40), columns=range(10))
+    close.iloc[-MAX_HELD_BACK - 1:, :2] = np.nan           # two of ten suspended, for good
+    kept, held = hold_back_incomplete(close)
+    assert len(kept) == 40 and held == []
+
+
+def test_a_session_read_before_its_close_is_called_live():
+    from breadth.notices import still_trading
+    from breadth.universe import INDIA, INDIA_MARKET, Universe
+    utc = datetime.timezone.utc
+    day = pd.Timestamp("2026-12-24")
+    india = Universe(kind=INDIA, name="NIFTY 500", tickers=[])
+    assert still_trading(india, day, datetime.datetime(2026, 12, 24, 6, 0, tzinfo=utc))         # 11:30 IST
+    assert not still_trading(india, day, datetime.datetime(2026, 12, 24, 10, 30, tzinfo=utc))   # 16:00 IST
+    assert not still_trading(india, day, datetime.datetime(2026, 12, 25, 6, 0, tzinfo=utc))
+    nse = Universe(kind=INDIA_MARKET, name="NSE ALL", tickers=[], loader="nse_bhavcopy")
+    assert not still_trading(nse, day, datetime.datetime(2026, 12, 24, 6, 0, tzinfo=utc))       # a final file

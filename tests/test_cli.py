@@ -1,6 +1,8 @@
 import datetime
 import json
 
+import pytest
+
 import cli
 from breadth import build_analysis
 from synthetic import make_market
@@ -28,3 +30,21 @@ def test_cli_text(monkeypatch, capsys):
     text = capsys.readouterr().out
     assert "breadth is" in text and "as of 20 Nov 2026" in text and "What would change it" in text
     assert "**" not in text
+
+
+def test_cli_index_belongs_to_the_universe(monkeypatch, capsys):
+    seen = []
+    monkeypatch.setattr(cli, "run", lambda kind, index, s, e, y: seen.append((kind, index)))
+    cli.main(["--universe", "US Indexes"])                 # was "NIFTY 500", a traceback
+    assert seen == [("US Indexes", "S&P 500")]
+    with pytest.raises(SystemExit):
+        cli.main(["--index", "NIFTY 5000"])
+    assert "choose from" in capsys.readouterr().err
+
+
+def test_cli_says_the_caveats_the_app_says(monkeypatch, capsys):
+    uni, data = make_market()
+    uni.is_fallback = True
+    monkeypatch.setattr(cli, "run", fake_run(uni, data))
+    cli.main(["--asof", "2026-11-20"])
+    assert "Substitute constituents" in capsys.readouterr().out

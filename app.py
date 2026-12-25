@@ -77,6 +77,7 @@ from breadth import build_analysis, history_start, remote
 from breadth import indicators as ind
 from breadth import universe as uv
 from breadth.data import WARMUP_CALENDAR_DAYS, download_market_data
+from breadth.notices import notices_for
 from breadth.pipeline import load_data
 from breadth.study import CROSSING_TEXT
 from config import (
@@ -85,7 +86,6 @@ from config import (
     DEFAULT_TIMEFRAME,
     EVIDENCE_YEARS,
     PRODUCT_NAME,
-    STALE_DATA_DAYS,
     TIMEFRAMES,
     VERSION,
 )
@@ -223,8 +223,13 @@ def _run(params: dict, slot) -> object | None:
         _step(slot, 4, "Resolving Constituents",
               "NSE main board · NIFTY Total Market industries" if archive
               else "30 ETFs · the Samhita portfolio sheet" if params["index"] == uv.ETF_30
-              else f"{params['index']} · NSE · Wikipedia")
+              else f"{params['index']} · " + {uv.INDIA: "NSE · Wikipedia", uv.US: "Wikipedia"}.get(
+                  params["kind"], "built-in list"))
         universe = load_universe(params["kind"], params["index"])
+        if universe.is_fallback or (universe.point_in_time and not universe.sectors):
+            # The substitute list, or a market without its industries, is what a failed fetch left:
+            # kept for the hour, it would outlast the outage. This run uses it; the next asks again.
+            load_universe.clear(params["kind"], params["index"])
         start = history_start(params["asof"], params["asof"], params["years"])
         if universe.loader == "nse_bhavcopy":
             _step(slot, 25, "Reading the NSE Archive",
@@ -316,35 +321,6 @@ def tape_frame(a) -> pd.DataFrame:
     for sector, osc in sorted(a.sector_osc.items()):
         cols[tape_symbol(sector)] = 100 * (1 + osc["EW_Return"].fillna(0)).cumprod()
     return pd.DataFrame(cols).loc[:a.asof].tail(2)
-
-
-def notices_for(a, asof_requested: dt.date) -> list[dict]:
-    out = []
-    if a.universe.is_fallback:
-        out.append({"kind": "warning", "title": "Substitute constituents",
-                    "body": f"The live {a.universe.name} list could not be fetched, so a built-in list of large "
-                            f"caps stands in. Every reading describes that list, not the index."})
-    if a.data.benchmark_note:
-        out.append({"kind": "info", "title": f"Judged against {a.index_name}", "body": a.data.benchmark_note})
-    if a.expects_index and not a.uses_index:
-        out.append({"kind": "info", "title": "No index price",
-                    "body": f"No usable history came back for the {a.universe.name} index, so the record is "
-                            f"measured on {a.index_name}."})
-    if a.data.missing:
-        out.append({"kind": "info", "title": f"{len(a.data.missing)} without prices",
-                    "body": f"{len(a.data.missing)} of {len(a.universe.tickers)} constituents returned no price "
-                            f"data and are not counted. The Data page lists them."})
-    for day, priced, usual in a.data.held_back:
-        out.append({"kind": "info", "title": f"{fmt.when(day)} held back",
-                    "body": f"Yahoo had prices for {priced:,} of the usual {usual:,} constituents on {fmt.when(day)}, "
-                            f"so that session is not read yet: the reading is from {fmt.when(a.asof)}. It is "
-                            f"read once the day's prices are in."})
-    age = (pd.Timestamp(asof_requested) - a.asof).days
-    if age > STALE_DATA_DAYS:
-        out.append({"kind": "warning", "title": "Older session",
-                    "body": f"The latest session with enough data is {fmt.when(a.asof)}, {age} days before "
-                            f"the requested date. Every reading describes that session."})
-    return out
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -466,12 +442,16 @@ def main() -> None:
         label = "Run analysis" if current is None else (
             "Re-run analysis" if wanted == current else f"Run → {index}")
         if st.button(label, type="primary", width="stretch"):
+            if wanted == current:           # a re-run computes again; the stored result would answer unchanged
+                key = (wanted["kind"], wanted["index"], wanted["asof"], wanted["years"])
+                st.session_state.get("results_cache", {}).pop(key, None)
             st.session_state["run_params"] = wanted
             st.rerun()
         if current is not None:
             if st.button("Refresh data", width="stretch",
-                         help="Fetch prices again now, bypassing the five-minute cache."):
+                         help="Fetch constituents and prices again now, bypassing the caches."):
                 load_market_data.clear()
+                load_universe.clear()
                 st.session_state.pop("results_cache", None)
                 st.rerun()
             if st.button("Start over", width="stretch", help="Clear this session's results."):

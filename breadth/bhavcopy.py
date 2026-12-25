@@ -10,7 +10,8 @@ What is kept (the main board's equities):
     securities and the like are not equities of the main board;
   * company shares (``INE…`` ISINs) and exchange-traded funds (``INF…``, which also trade in
     series EQ). The whole-market universe takes the shares only; an ETF universe takes its own
-    ISINs. An ISIN survives a change of symbol, so a renamed ETF keeps its whole history;
+    ISINs. An ISIN survives a change of symbol, so a renamed ETF keeps its whole history; a split
+    or a change of face value brings a NEW ISIN, which ``one_identity`` joins to the old one;
   * no rights entitlements (``SYMBOL-RE``, ``SYMBOL-RE1``…), which trade as equities for a few
     weeks and track a right, not a company.
 
@@ -195,13 +196,17 @@ def _sync(start: dt.date, end: dt.date, *, store_name: str, holidays_name: str, 
     total, done = len(wanted), len(wanted) - len(todo)
     if progress:
         progress(done, total, 0)
-    new_holidays, fetched = [], []
+    new_holidays, fetched, refused = [], [], []
     if todo:
         with requests.Session() as sess, ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
             futures = {pool.submit(fetch, d, sess): d for d in todo}
             for fut in as_completed(futures):
                 d = futures[fut]
-                df = fut.result()                      # a day NSE would not serve fails the load, loudly
+                try:
+                    df = fut.result()
+                except Exception as e:                 # noqa: BLE001 — raised below, once the rest is kept
+                    refused.append((d, e))
+                    continue
                 if df is None:
                     if (today - d).days > HOLIDAY_AFTER_DAYS:
                         new_holidays.append(f"{d:%Y%m%d}")
@@ -228,6 +233,13 @@ def _sync(start: dt.date, end: dt.date, *, store_name: str, holidays_name: str, 
             fh.write("\n".join(new_holidays) + "\n")
     if len(store):
         remote.save(root, store_name, holidays_name, store, sort_cols, text_cols)   # in the background
+    if refused:
+        # A day NSE would not serve fails the load, loudly — but only after every session that did
+        # arrive is stored, so the next attempt asks for the missing days and not for all of them.
+        day, error = min(refused, key=lambda t: t[0])
+        more = f" (and {len(refused) - 1} other days)" if len(refused) > 1 else ""
+        raise ConnectionError(f"{error}{more}. The {len(fetched):,} sessions that did arrive are kept: "
+                              f"run again to fetch the rest.") from error
     if not len(store):
         return store
     dates = store["date"]
@@ -317,10 +329,53 @@ class ArchiveMatrices:
     set_aside: int = 0             # corporate-action / listing days excluded
 
 
+#: A fund's new ISIN must follow the old one within this many calendar days under the same symbol.
+#: (A share's ISIN names its issuer, so a company is recognised after any gap.)
+FUND_HANDOVER_DAYS = 15
+
+
+def one_identity(long: pd.DataFrame) -> dict[str, str]:
+    """Superseded ISIN → the ISIN that security carries now.
+
+    NSE issues a new ISIN at a split or change of face value (IRCTC: INE335Y01012, then
+    INE335Y01020). Read as two securities, the company's history breaks in two on that day: the
+    first half has no industry (NSE's list names today's ISIN), the second no month-ago price, and
+    an ETF's record starts at its last split. A successor starts after its predecessor's last
+    session and has the same issuer and security type (the ISIN's first nine characters), or, for a
+    fund, whose ISIN does not name it, the same symbol with no more than a short gap. Securities
+    that trade side by side (a share and its DVR) are never joined.
+    """
+    cols = long[["date", "isin", "symbol"]]
+    first = cols.drop_duplicates("isin", keep="first").set_index("isin")      # rows are in date order
+    last = cols.drop_duplicates("isin", keep="last").set_index("isin")
+    chains: dict[str, list[dict]] = {}
+    for isin, row in first.sort_values("date", kind="stable").iterrows():
+        isin, symbol = str(isin), str(row["symbol"])
+        end, end_symbol = last.at[isin, "date"], str(last.at[isin, "symbol"])
+        share = isin.startswith("INE")
+        group = chains.setdefault(isin[:9] if share else symbol, [])
+        ended = [c for c in group if c["end"] < row["date"]
+                 and (share or (row["date"] - c["end"]).days <= FUND_HANDOVER_DAYS)]
+        # The same symbol first; without one, only when the issuer has a single line it can be.
+        match = next((c for c in ended if c["symbol"] == symbol), None) or (
+            ended[0] if share and len(group) == 1 and ended else None)
+        if match is None:
+            match = {"isins": []}
+            group.append(match)
+        match["isins"].append(isin)
+        match["end"], match["symbol"] = end, end_symbol
+        if not share and end_symbol != symbol:              # a fund is looked up by the symbol it ended on
+            group.remove(match)
+            chains.setdefault(end_symbol, []).append(match)
+    return {old: c["isins"][-1] for g in chains.values() for c in g for old in c["isins"][:-1]}
+
+
 def to_matrices(long: pd.DataFrame, isins=None, shares_only: bool = False) -> ArchiveMatrices:
     """Stack the sessions (one long frame, as ``load_archive`` returns) into date × ISIN matrices.
 
     ``isins`` keeps only those securities; ``shares_only`` keeps company shares (``INE…``) and drops ETFs.
+    A security whose ISIN changed is one column throughout (``one_identity``): under its current ISIN,
+    or under the one ``isins`` names it by.
     """
     empty = pd.DataFrame()
     if long is None or not len(long):
@@ -328,6 +383,13 @@ def to_matrices(long: pd.DataFrame, isins=None, shares_only: bool = False) -> Ar
     long = long.assign(date=pd.to_datetime(long["date"]), isin=long["isin"].astype(str))
     if shares_only:
         long = long[long["isin"].str.startswith("INE")]
+    now = one_identity(long)
+    if isins is not None:
+        named = {now[i]: i for i in isins if i in now}     # a listed ISIN since superseded keeps its name
+        now = {**{old: named.get(new, new) for old, new in now.items()}, **named}
+        now = {old: new for old, new in now.items() if old != new}
+    if now:
+        long = long.assign(isin=long["isin"].map(lambda i: now.get(i, i)))
     if isins is not None:
         long = long[long["isin"].isin(set(isins))]
     if not len(long):
