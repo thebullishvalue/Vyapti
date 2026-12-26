@@ -45,7 +45,7 @@ def sector_cards(sec: pd.DataFrame) -> list[dict]:
          "color_class": "neutral"},
         {"label": "Improving", "value": f"{int(imp.sum())} of {n}",
          "subtext": "Custom Breadth above Relative Breadth",
-         "color_class": "success" if imp.sum() > n / 2 else "danger" if imp.sum() < n / 2 else "neutral"},
+         "color_class": "neutral"},          # a count of sectors is not a gain or a loss
     ]
 
 
@@ -122,6 +122,9 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
     stocks = stocks.assign(**{"Day_%": [fmt.signed(v) for v in stocks["Day_%"]],
                               "Month_%": [fmt.signed(v, 1) for v in stocks["Month_%"]]}).rename(
         columns={"Day_%": "Latest session %", "Month_%": "Last month %"})
-    render_table_panel(stocks, key="sector-stocks", context=f"{pick} · {len(stocks)} {unit}",
+    # The move it is sorted by stands beside the symbol: after the long names it was past a laptop's right edge.
+    first = ["Symbol", "Latest session %", "Last month %", "Price"]
+    stocks = stocks[first + [c for c in ("Sector", "Name") if c in stocks] + [c for c in stocks if c not in {*first, "Sector", "Name"}]]
+    render_table_panel(stocks, key="sector-stocks", context=f"{pick} · {len(stocks):,} {unit}",
                        label_col="Symbol", sign_color_cols={"Latest session %", "Last month %"},
                        col_precision={"Price": 2}, max_height=480)

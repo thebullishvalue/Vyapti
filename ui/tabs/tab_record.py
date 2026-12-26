@@ -42,7 +42,7 @@ def zone_cards(a) -> list[dict]:
             "tooltip": "Share of sessions in this zone after which the index was higher one month later.",
         })
     cards.append({"label": "Any session", "value": f"{base['Up_1M_%']:.0f}%",
-                  "subtext": f"the baseline · avg {base['Avg_1M_%']:+.1f}% · {int(base['N_1M']):,} sessions",
+                  "subtext": f"The baseline · avg {base['Avg_1M_%']:+.1f}% · {int(base['N_1M']):,} sessions",
                   "color_class": "accent"})
     return cards
 

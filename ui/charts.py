@@ -128,7 +128,7 @@ def sector_heatmap(frame: pd.DataFrame) -> go.Figure:
              [pos(OVERSOLD) + 0.001, chart_rgba("slate", 0.10)], [1, chart_rgba("slate", 0.75)]]
     fig = go.Figure(go.Heatmap(
         z=frame.T.to_numpy(), x=frame.index, y=list(frame.columns), zmin=zmin, zmax=zmax, colorscale=scale,
-        colorbar=dict(title=dict(text="Rel<br>Breadth", font=dict(size=12)), tickvals=[0.30, OVERSOLD, OVERBOUGHT, 0.60],
+        colorbar=dict(orientation="h", title=dict(text="Rel Breadth", side="top", font=dict(size=12)), tickvals=[0.30, OVERSOLD, OVERBOUGHT, 0.60],
                       tickfont=dict(size=12, family="JetBrains Mono, monospace"), thickness=10),
         # The hover prints a label made here, not a number for Plotly to format: under the family's
         # unified hover a heatmap left "%{customdata}" unresolved and printed the placeholder itself.
@@ -137,7 +137,7 @@ def sector_heatmap(frame: pd.DataFrame) -> go.Figure:
         hovertemplate="<b>%{y}</b><br>Week to %{x|%d %b %Y}<br>Rel Breadth %{text}<extra></extra>",
         hoverongaps=False,
     ))
-    fig.update_layout(**chart_layout(height=max(320, 32 * frame.shape[1] + 90), show_legend=False))
+    fig.update_layout(**chart_layout(height=max(340, 36 * frame.shape[1] + 130), show_legend=False))
     fig.update_layout(hovermode="closest")
     style_axes(fig)
     # A long name takes two lines: on a phone it ran off the chart's edge.
