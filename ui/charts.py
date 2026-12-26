@@ -13,6 +13,8 @@ Conventions shared with Arthagati's engine stack:
 
 from __future__ import annotations
 
+from textwrap import wrap
+
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -51,7 +53,7 @@ def _ratio(v: float) -> str:
 def engine_stack(view: pd.DataFrame, price: pd.Series, price_label: str, events: dict) -> go.Figure:
     """Relative & Custom Breadth (index on the second axis) · Relative A/D Ratio · A/D ratio."""
     x = view.index
-    accent, info, slate = chart_color("accent"), chart_color("cyan"), chart_color("slate")
+    accent, info, slate = chart_color("accent"), chart_color("violet"), chart_color("slate")
     long_c = chart_color("emerald")
     fig = make_subplots(rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.04, row_heights=ROWS,
                         specs=[[{"secondary_y": True}], [{}], [{}]])
@@ -126,8 +128,8 @@ def sector_heatmap(frame: pd.DataFrame) -> go.Figure:
              [pos(OVERSOLD) + 0.001, chart_rgba("slate", 0.10)], [1, chart_rgba("slate", 0.75)]]
     fig = go.Figure(go.Heatmap(
         z=frame.T.to_numpy(), x=frame.index, y=list(frame.columns), zmin=zmin, zmax=zmax, colorscale=scale,
-        colorbar=dict(title=dict(text="Rel<br>Breadth", font=dict(size=10)), tickvals=[0.30, OVERSOLD, OVERBOUGHT, 0.60],
-                      tickfont=dict(size=9, family="JetBrains Mono, monospace"), thickness=10),
+        colorbar=dict(title=dict(text="Rel<br>Breadth", font=dict(size=12)), tickvals=[0.30, OVERSOLD, OVERBOUGHT, 0.60],
+                      tickfont=dict(size=12, family="JetBrains Mono, monospace"), thickness=10),
         # The hover prints a label made here, not a number for Plotly to format: under the family's
         # unified hover a heatmap left "%{customdata}" unresolved and printed the placeholder itself.
         # One cell, one label (closest hover): a unified box over a grid only repeated the week.
@@ -135,9 +137,11 @@ def sector_heatmap(frame: pd.DataFrame) -> go.Figure:
         hovertemplate="<b>%{y}</b><br>Week to %{x|%d %b %Y}<br>Rel Breadth %{text}<extra></extra>",
         hoverongaps=False,
     ))
-    fig.update_layout(**chart_layout(height=max(320, 22 * frame.shape[1] + 90), show_legend=False))
+    fig.update_layout(**chart_layout(height=max(320, 32 * frame.shape[1] + 90), show_legend=False))
     fig.update_layout(hovermode="closest")
     style_axes(fig)
-    fig.update_yaxes(showgrid=False, zeroline=False, tickfont=dict(size=9), showspikes=False)
+    # A long name takes two lines: on a phone it ran off the chart's edge.
+    fig.update_yaxes(showgrid=False, zeroline=False, tickfont=dict(size=12), showspikes=False, tickmode="array",
+                     tickvals=list(frame.columns), ticktext=["<br>".join(wrap(str(c), 19)) for c in frame.columns])
     fig.update_xaxes(showgrid=False, showspikes=False)
     return fig
