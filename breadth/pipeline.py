@@ -7,6 +7,8 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+from logger_config import console
+
 from . import bhavcopy, narrative, study
 from . import indicators as ind
 from .clock import today_ist
@@ -235,8 +237,9 @@ def _nifty_index(universe: Universe, start_date, end_date, progress, download) -
     data.missing = [t for t in universe.tickers if t not in data.close.columns]
     try:
         _add_unpublished(universe, data, end_date, download)
-    except Exception:                                   # best effort: the published sessions stand on their own
-        pass
+    except Exception as e:                              # best effort: the published sessions stand on their own
+        console.event("source", "skipped", "sessions NSE has not published", why=f"{type(e).__name__}: {e}",
+                      instead="the published ones")
     return data
 
 

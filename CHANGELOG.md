@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.16.0] — 2026-12-28
+### Added
+- **The terminal says what was done with the app**, one line for each thing, always in the same columns: time, session, page,
+  event, result, time taken, facts. Visits, pages, settings, runs, each data source and what was used instead, downloads and
+  failures. A click that changes nothing adds no line, and nothing private is written.
+### Fixed
+- **An update no longer breaks a page that is open.** Streamlit dropped the app's code file by file while pages were still
+  reading it, and a page could fail with a KeyError. Changed code is now read all at once, one page at a time. It replaces
+  the app's own older way, which could still meet Streamlit's.
+
 ## [3.15.2] — 2026-12-27
 ### Fixed
 - **"Today" is India's date everywhere.** NSE's archive, Yahoo's prices and the command line took it from the server's clock, which is a day

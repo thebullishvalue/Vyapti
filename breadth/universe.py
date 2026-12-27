@@ -10,6 +10,8 @@ import numpy as np
 import pandas as pd
 import requests
 
+from logger_config import console
+
 INDIA = "India Indexes"
 US = "US Indexes"
 COMMODITIES = "Commodities"
@@ -352,21 +354,25 @@ def get_india_universe(index: str) -> Universe:
     try:
         table = fetch_nse_constituents(index)
         return _to_universe(INDIA, index, table, ".NS", f"NSE index file ({len(table)} constituents)")
-    except Exception:
-        pass
+    except Exception as e:
+        console.event("source", "failed", "index members", index=index, why=_why(e), instead="Wikipedia's list")
     try:
         table = fetch_india_wiki_constituents(index)
         if table is not None:
             return _to_universe(INDIA, index, table, ".NS",
                                 f"Wikipedia, NSE unreachable ({len(table)} constituents)")
-    except Exception:
-        pass
+    except Exception as e:
+        console.event("source", "failed", "index members", index=index, why=_why(e), instead="the built-in list")
     return Universe(
         kind=INDIA, name=index, tickers=list(FALLBACK_TICKERS), benchmark=BENCHMARKS.get(index),
         loader="nse_bhavcopy",
         source=f"Built-in fallback list ({len(FALLBACK_TICKERS)} large caps, NOT the actual index)",
         is_fallback=True,
     )
+
+
+def _why(e: Exception) -> str:
+    return f"{type(e).__name__}: {e}"
 
 
 def get_us_universe(index: str) -> Universe:
@@ -376,7 +382,8 @@ def get_us_universe(index: str) -> Universe:
     for url in US_INDEX_WIKI_MAP[index]:
         try:
             table = _wiki_constituents(url, lo, hi)
-        except Exception:
+        except Exception as e:
+            console.event("source", "failed", "index members", index=index, why=_why(e), instead="the next source")
             continue
         if table is not None:
             # Yahoo uses '-' for share classes (BRK.B -> BRK-B)
@@ -419,7 +426,8 @@ def total_market_industries() -> dict[str, str]:
         df.columns = [_clean_header(c) for c in df.columns]
         return {str(i).strip(): str(ind).strip() for i, ind in zip(df["ISIN Code"], df["Industry"], strict=True)
                 if str(i).strip().startswith("INE")}
-    except Exception:
+    except Exception as e:
+        console.event("source", "failed", "NSE industries", why=_why(e), instead="the market without its sectors")
         return {}
 
 

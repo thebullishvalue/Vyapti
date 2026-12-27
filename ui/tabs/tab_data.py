@@ -16,6 +16,7 @@ import streamlit as st
 from breadth import remote
 from breadth.bhavcopy import ACTION_MOVE
 from ui import format as fmt
+from ui import usage
 from ui.components import render_kpi_strip, render_note, render_section_header, render_table_panel
 
 COLUMNS = {"Advances": "Advances", "Declines": "Declines", "Unchanged": "Unchanged", "Coverage": "Coverage %",
@@ -116,7 +117,8 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
     def _download() -> None:
         st.download_button("Download CSV", table.to_csv().encode("utf-8"),
                            f"{safe}_breadth_{view.index[0]:%Y%m%d}_{view.index[-1]:%Y%m%d}.csv", "text/csv",
-                           type="secondary")
+                           type="secondary",
+                           on_click=lambda: usage.event("export", "ok", "daily table as CSV", rows=len(table)))
 
     render_table_panel(display_table(table), key="data-daily", window=True, index_label="Date",
                        context=f"{u.name} · {tf} · {len(table):,} sessions · newest first",

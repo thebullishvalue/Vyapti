@@ -155,60 +155,6 @@ def test_sector_heatmap_hover_is_a_finished_label(analysis):
     assert cells and all(c.split(" · ")[1] in {"oversold", "neutral", "overbought"} for c in cells)
 
 
-def test_stale_project_modules_are_dropped_only_when_their_code_changed(tmp_path):
-    import types
-
-    import app
-    fake = {"breadth": types.SimpleNamespace(_code_stamp=1.0), "breadth.pipeline": object(), "ui.theme": object(),
-            "config": object(), "logger_config": object(), "pandas": object()}
-    assert app.drop_stale_modules(1.0, fake) == [] and len(fake) == 6        # same code: nothing dropped
-    dropped = app.drop_stale_modules(2.0, fake)                               # newer files on disk
-    assert sorted(dropped) == ["breadth", "breadth.pipeline", "config", "ui.theme"]
-    assert set(fake) == {"logger_config", "pandas"}                           # the console and libraries stay
-    assert app.drop_stale_modules(3.0, {"pandas": object()}) == []            # nothing loaded yet
-
-    (tmp_path / "breadth").mkdir()
-    (tmp_path / "ui").mkdir()
-    for f in ("breadth/a.py", "ui/b.py", "config.py"):
-        (tmp_path / f).write_text("")
-    before = app.code_stamp(tmp_path)
-    import os
-    os.utime(tmp_path / "ui" / "b.py", (before + 10, before + 10))
-    assert app.code_stamp(tmp_path) == before + 10
-
-
-def test_two_sessions_opening_at_once_share_one_import():
-    """A second session arriving while the first is still importing the package must wait for it, not
-    take the half-imported package (no stamp yet) for stale code and drop it from under the first."""
-    import threading
-    import time
-    import types
-
-    import app
-    modules = {"breadth": types.SimpleNamespace(_code_stamp=1.0), "breadth.pipeline": object()}
-    made = []
-
-    def importer():                                   # a slow first import, as on a cold start after an update
-        if "breadth" not in modules:
-            pkg = types.SimpleNamespace()
-            modules["breadth"] = pkg
-            made.append(pkg)
-            time.sleep(0.3)
-        return modules["breadth"]
-
-    lock = threading.Lock()
-    got = []
-    first = threading.Thread(target=lambda: got.append(app.import_project(2.0, modules, importer, lock)))
-    first.start()
-    time.sleep(0.1)                                   # the second session opens mid-import
-    second = threading.Thread(target=lambda: got.append(app.import_project(2.0, modules, importer, lock)))
-    second.start()
-    first.join(5)
-    second.join(5)
-    assert len(made) == 1 and got[0] is got[1] is made[0]      # one import, shared; nothing dropped mid-way
-    assert made[0]._code_stamp == 2.0 and "breadth.pipeline" not in modules   # the stale code did go, once
-
-
 def test_no_index_notice_only_where_an_index_was_expected(analysis):
     """The commodity and currency lists and the ETF 30 are measured on their basket by design; only
     a universe with an index of its own, and no usable history for it, gets the notice."""

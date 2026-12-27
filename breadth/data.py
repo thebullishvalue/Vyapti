@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 import pandas as pd
 import yfinance as yf
 
+from logger_config import console
+
 from .clock import today_ist
 
 # Calendar days loaded before the requested history so every oscillator (and the
@@ -128,8 +130,9 @@ def download_market_data(
                 new = lc.loc[~lc.index.isin(close.index) & (lc.index <= pd.Timestamp(end_date))]
                 if not new.empty:
                     close = pd.concat([close, new]).sort_index()
-        except Exception:
-            pass
+        except Exception as e:
+            console.event("source", "skipped", "today's quotes", why=f"{type(e).__name__}: {e}",
+                          instead="prices to the last close")
 
     bench = None
     if benchmark and benchmark in close.columns:

@@ -14,95 +14,47 @@ Usage:
 from __future__ import annotations
 
 import datetime as dt
-import importlib
-import sys
-import threading
+import time
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
-# ── Code updated under a running server ───────────────────────────────────────
-# .streamlit/config.toml sets fileWatcherType = "none", so Streamlit re-reads this script on every
-# run but keeps the modules it has already imported. Code pulled under a running server therefore
-# ran a NEW app.py on the OLD engine: 3.6.0's progress callback met 3.5's archive loader and the
-# run failed with "_archive() missing 1 required positional argument". Before importing them, the
-# project's modules are dropped whenever their files on disk changed since they were loaded, so an
-# update applies whole on the next run. The family console (logger_config) is not dropped: importing
-# it again would hook the terminal a second time, and it is shared byte for byte, rarely changed.
-_ROOT = Path(__file__).resolve().parent
-_PROJECT_PACKAGES = ("breadth", "ui", "config")
+import boot
 
-
-def code_stamp(root: Path = _ROOT) -> float:
-    """The newest modification time among the project's own code (engine, UI layer, config)."""
-    files = [*(root / "breadth").rglob("*.py"), *(root / "ui").rglob("*.py"), root / "config.py"]
-    return max((f.stat().st_mtime for f in files if f.exists()), default=0.0)
-
-
-def drop_stale_modules(stamp: float, modules=sys.modules) -> list[str]:
-    """Forget the project's modules if they were loaded from older files than ``stamp``; returns their names."""
-    loaded = modules.get("breadth")
-    if loaded is None or getattr(loaded, "_code_stamp", None) == stamp:
-        return []
-    stale = [n for n in modules if n.split(".")[0] in _PROJECT_PACKAGES]
-    for name in stale:
-        del modules[name]
-    return stale
-
-
-#: Process-wide, so kept on ``sys``: this script is re-run on every rerun and would make a new lock each time.
-_CODE_LOCK = sys.__dict__.setdefault("_vyapti_code_lock", threading.Lock())
-
-
-def import_project(stamp: float, modules=sys.modules, importer=None, lock=None):
-    """The stale-module check, the package's import and its stamp, as ONE step under a process-wide lock.
-
-    Two sessions opening at once (a restart, a deploy) raced when these were apart: the second saw the
-    package half-imported by the first, without its stamp yet, took it for stale code and dropped it
-    mid-import (AttributeError: 'NoneType' object has no attribute '__dict__', inside a dataclass). Under
-    the lock the second waits, then finds the stamp current and drops nothing.
-    """
-    with (lock or _CODE_LOCK):
-        drop_stale_modules(stamp, modules)
-        pkg = importer() if importer else importlib.import_module("breadth")
-        pkg._code_stamp = stamp
-        return pkg
-
-
-_STAMP = code_stamp()
-breadth = import_project(_STAMP)
-from breadth import build_analysis, history_start, remote
-from breadth import indicators as ind
-from breadth import universe as uv
-from breadth.data import WARMUP_CALENDAR_DAYS, download_market_data
-from breadth.notices import notices_for
-from breadth.pipeline import load_data
-from breadth.study import CROSSING_TEXT
-from config import (
-    COMPANY,
-    DEFAULT_EVIDENCE,
-    DEFAULT_TIMEFRAME,
-    EVIDENCE_YEARS,
-    PRODUCT_NAME,
-    TIMEFRAMES,
-    VERSION,
-)
-from logger_config import capture_library_output, console
-from ui import format as fmt
-from ui.components import (
-    render_control_hint,
-    render_empty_state,
-    render_nav_brand,
-    render_notice_rail,
-    render_ticker,
-    render_top_bar,
-)
-from ui.market_days import last_closed_day, sessions_between
-from ui.tabs import tab_data, tab_engine, tab_method, tab_record, tab_sectors
-from ui.tabs.tab_landing import render_landing_page
-from ui.theme import inject_css, keep_day, keep_pick, keep_view, kept_appearance, one_stays, progress_bar
+for attempt in boot.attempts():
+    with attempt:
+        from breadth import build_analysis, history_start, remote
+        from breadth import indicators as ind
+        from breadth import universe as uv
+        from breadth.data import WARMUP_CALENDAR_DAYS, download_market_data
+        from breadth.notices import notices_for
+        from breadth.pipeline import load_data
+        from breadth.study import CROSSING_TEXT
+        from config import (
+            COMPANY,
+            DEFAULT_EVIDENCE,
+            DEFAULT_TIMEFRAME,
+            EVIDENCE_YEARS,
+            PRODUCT_NAME,
+            TIMEFRAMES,
+            VERSION,
+        )
+        from logger_config import capture_library_output, console, route_logging
+        from ui import format as fmt
+        from ui import usage
+        from ui.components import (
+            render_control_hint,
+            render_empty_state,
+            render_nav_brand,
+            render_notice_rail,
+            render_ticker,
+            render_top_bar,
+        )
+        from ui.market_days import last_closed_day, sessions_between
+        from ui.tabs import tab_data, tab_engine, tab_method, tab_record, tab_sectors
+        from ui.tabs.tab_landing import render_landing_page
+        from ui.theme import inject_css, keep_day, keep_pick, keep_view, kept_appearance, one_stays, progress_bar
 
 PAGE_ICON = (  # Tattva's exact tab icon (its cobalt ring-and-line mark), the same bytes as every member's, so the
                # family's tabs match
@@ -214,7 +166,9 @@ def _run(params: dict, slot) -> object | None:
     cache = st.session_state.setdefault("results_cache", {})
     if key in cache:
         cache[key] = cache.pop(key)
+        usage.event("run", "cached", " · ".join(dict.fromkeys(key[:2])), once=True, asof=fmt.when(params["asof"]), held_by="this session")
         return cache[key]
+    since, name = time.perf_counter(), " · ".join(dict.fromkeys(key[:2]))
 
     console.header(f"{PRODUCT_NAME.upper()} · Breadth Analysis", VERSION)
     console.main_header("Request", {"Market": params["kind"], "Index": params["index"],
@@ -264,18 +218,23 @@ def _run(params: dict, slot) -> object | None:
     except Exception as exc:
         console.end_step(f"{type(exc).__name__}: {exc}", "fail")
         console.end_run("FAILED")
+        usage.event("run", "failed", name, since=since, why=f"{type(exc).__name__}: {exc}")
         raise
     console.end_step()
     progress_bar(slot, 100, "Analysis Complete", "the read, its record and the sectors")
     slot.empty()
     if analysis is None:
-        console.warning("Not enough sessions with constituents trading to read breadth.")
+        usage.event("run", "failed", name, since=since, why="too few sessions with constituents trading")
         console.end_run()
         return None
     console.summary("Result", _result_card(analysis))
     for n in notices_for(analysis, params["asof"]):
         (console.warning if n["kind"] == "warning" else console.info)(f"{n['title']}: {n['body']}")
     console.end_run()
+    usage.event("source", "archive" if universe.loader == "nse_bhavcopy" else "live", "prices",
+                names=int(data.close.shape[1]), sessions=int(data.close.shape[0]), missing=len(data.missing) or None,
+                members="built-in list, not the index" if universe.is_fallback else None)
+    usage.event("run", "ok", name, since=since, asof=fmt.when(analysis.asof), zone=analysis.zone.lower())
     cache[key] = analysis
     while len(cache) > _RESULTS_MAX:
         cache.pop(next(iter(cache)))
@@ -380,7 +339,7 @@ PAGES = (
 )
 
 
-def _hidden_pages(render) -> None:
+def _hidden_pages(render, failed: str = "") -> None:
     """Register every page, hidden, each drawing ``render`` (the landing page, or a failed run).
 
     Before a run there is nothing for the pages to show, and the app used to return before
@@ -391,8 +350,9 @@ def _hidden_pages(render) -> None:
     address resolves, the stale links go, and the page the reader was on comes back after Run.
     """
     def page() -> None:
-        render()
-        _render_footer()
+        with usage.drawing("Start", failed=failed):
+            render()
+            _render_footer()
 
     st.navigation([st.Page(page, title=title, icon=icon, url_path=path, default=(i == 0))
                    for i, (_, title, icon, path) in enumerate(PAGES)], position="hidden").run()
@@ -416,8 +376,11 @@ def main() -> None:
     keep_day("vyapti_asof", "asof_date", today, today - timedelta(days=3652))
     # The family console: third-party output routed into the run, and the masthead once per process.
     capture_library_output()
+    route_logging(console, names=("vyapti",))           # the archive's saves are made in the background
     console.banner(PRODUCT_NAME.upper(), VERSION, "Market Breadth · Relative Breadth · Custom Breadth · A/D Line",
                    {"Maintainer": COMPANY, "Engine": "Aarambh oscillators · zone record · sectors"})
+    usage.begin()
+    usage.view(window=st.session_state.get("tf_selected"), theme=theme_choice())
     progress_slot = st.empty()
 
     # ─── The control rail ──────────────────────────────────────────────────
@@ -458,11 +421,13 @@ def main() -> None:
         if current is not None:
             if st.button("Refresh data", width="stretch",
                          help="Fetch constituents and prices again now, bypassing the caches."):
+                usage.event("session", "reset", by="Refresh data")
                 load_market_data.clear()
                 load_universe.clear()
                 st.session_state.pop("results_cache", None)
                 st.rerun()
             if st.button("Start over", width="stretch", help="Clear this session's results."):
+                usage.event("session", "reset", by="Start over")
                 for k in ("run_params", "results_cache"):
                     st.session_state.pop(k, None)
                 st.rerun()
@@ -480,13 +445,13 @@ def main() -> None:
         reason = str(exc)
         _hidden_pages(lambda: render_empty_state(
             "The analysis could not run", reason, eyebrow="Run failed",
-            action_label="Check the market in the rail, then Run analysis again"))
+            action_label="Check the market in the rail, then Run analysis again"), failed="the analysis failed")
         return
     if a is None:
         _hidden_pages(lambda: render_empty_state(
             "Not enough data", "There are no sessions with enough constituents trading to read breadth for this "
             "market and date.", eyebrow="Nothing to read",
-            action_label="Choose a later date or another market in the rail"))
+            action_label="Choose a later date or another market in the rail"), failed="not enough data")
         return
 
     st.session_state["active_instrument"] = a.universe.name
@@ -530,33 +495,39 @@ def main() -> None:
         try:
             fn()
         except Exception as exc:                              # noqa: BLE001 — one page, not the app
+            usage.broken(name, exc)
             render_empty_state(f"{name} could not be drawn", str(exc), eyebrow="Page error",
                                action_label="Try Refresh data, or another market")
 
     def _page_engine() -> None:
-        _shell(windowed=True)
-        _safe("Breadth Engine", lambda: tab_engine.render(a, view, tf))
-        _render_footer()
+        with usage.drawing("Breadth Engine", market=a.universe.name):
+            _shell(windowed=True)
+            _safe("Breadth Engine", lambda: tab_engine.render(a, view, tf))
+            _render_footer()
 
     def _page_record() -> None:
-        _shell()
-        _safe("Record", lambda: tab_record.render(a))
-        _render_footer()
+        with usage.drawing("Record", market=a.universe.name):
+            _shell()
+            _safe("Record", lambda: tab_record.render(a))
+            _render_footer()
 
     def _page_sectors() -> None:
-        _shell(windowed=True)
-        _safe("Sectors", lambda: tab_sectors.render(a, view, tf))
-        _render_footer()
+        with usage.drawing("Sectors", market=a.universe.name):
+            _shell(windowed=True)
+            _safe("Sectors", lambda: tab_sectors.render(a, view, tf))
+            _render_footer()
 
     def _page_data() -> None:
-        _shell(windowed=True)
-        _safe("Data", lambda: tab_data.render(a, view, tf))
-        _render_footer()
+        with usage.drawing("Data", market=a.universe.name):
+            _shell(windowed=True)
+            _safe("Data", lambda: tab_data.render(a, view, tf))
+            _render_footer()
 
     def _page_method() -> None:
-        _shell()
-        _safe("Method", lambda: tab_method.render(a))
-        _render_footer()
+        with usage.drawing("Method", market=a.universe.name):
+            _shell()
+            _safe("Method", lambda: tab_method.render(a))
+            _render_footer()
 
     # The engine leads: it is the instrument, and every reading in the app is taken off it.
     render_page = {"Breadth Engine": _page_engine, "Record": _page_record, "Sectors": _page_sectors,

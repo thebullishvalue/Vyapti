@@ -46,6 +46,7 @@ import requests
 
 from breadth import remote
 from breadth.clock import today_ist
+from logger_config import console
 
 UDIFF_FROM = dt.date(2024, 7, 8)            # first session NSE published in the UDiFF layout
 SERIES = ("EQ", "BE")
@@ -421,7 +422,8 @@ def equity_names(session: requests.Session | None = None) -> dict[str, str]:
         df.columns = [str(c).strip() for c in df.columns]
         return dict(zip(df["ISIN NUMBER"].astype(str).str.strip(), df["NAME OF COMPANY"].astype(str).str.strip(),
                         strict=True))
-    except Exception:
+    except Exception as e:
+        console.event("source", "failed", "company names", why=f"{type(e).__name__}: {e}", instead="symbols only")
         return {}
 
 
