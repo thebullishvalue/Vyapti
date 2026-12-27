@@ -8,6 +8,8 @@ from dataclasses import dataclass, field
 import pandas as pd
 import yfinance as yf
 
+from .clock import today_ist
+
 # Calendar days loaded before the requested history so every oscillator (and the
 # A/D line's 50-session average) is fully formed on the first day used.
 WARMUP_CALENDAR_DAYS = 150
@@ -103,7 +105,7 @@ def download_market_data(
 
     Raises ``RuntimeError`` when no usable constituent data comes back.
     """
-    today = today or datetime.date.today()
+    today = today or today_ist()
     tickers = list(dict.fromkeys(tickers))
     request = tickers + ([benchmark] if benchmark and benchmark not in tickers else [])
     raw = _yf_download(
@@ -117,12 +119,13 @@ def download_market_data(
     close = normalize_index(close)
 
     # Best-effort intraday append: the daily endpoint can lag the live session.
-    if end_date >= today and pd.Timestamp(today) not in close.index:
+    # Yesterday counts too: New York's session runs on after midnight in India.
+    if end_date >= today - datetime.timedelta(days=1) and not (close.index >= pd.Timestamp(min(end_date, today))).any():
         try:
             lc = extract_field(_yf_download(close.columns.tolist(), period="1d"), "Close", close.columns.tolist())
             if lc is not None:
                 lc = normalize_index(lc)
-                new = lc.loc[~lc.index.isin(close.index)]
+                new = lc.loc[~lc.index.isin(close.index) & (lc.index <= pd.Timestamp(end_date))]
                 if not new.empty:
                     close = pd.concat([close, new]).sort_index()
         except Exception:

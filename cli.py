@@ -15,6 +15,7 @@ import sys
 import pandas as pd
 
 from breadth import remote, run
+from breadth.clock import today_ist
 from breadth.narrative import ZONE_LABEL
 from breadth.notices import notices_for
 from breadth.study import CROSSING_TEXT
@@ -35,7 +36,7 @@ def _clean(v):
 
 
 def main(argv=None) -> int:
-    today = datetime.date.today()
+    today = today_ist()
     ap = argparse.ArgumentParser(description="Vyāpti — market breadth reading")
     ap.add_argument("--universe", default=INDIA, choices=UNIVERSE_KINDS)
     ap.add_argument("--index", help="Index name (default: NIFTY 500 or S&P 500)")

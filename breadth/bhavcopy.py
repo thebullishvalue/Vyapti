@@ -45,6 +45,7 @@ import pandas as pd
 import requests
 
 from breadth import remote
+from breadth.clock import today_ist
 
 UDIFF_FROM = dt.date(2024, 7, 8)            # first session NSE published in the UDiFF layout
 SERIES = ("EQ", "BE")
@@ -184,7 +185,7 @@ def _sync(start: dt.date, end: dt.date, *, store_name: str, holidays_name: str, 
     next time, since NSE publishes the day's files in the evening. ``progress(done, total,
     fetched)`` is called as sessions arrive. Returns the rows from ``start`` to ``end``.
     """
-    today = today or dt.date.today()
+    today = today or today_ist()
     root = cache_dir()
     remote.restore(root, store_name, holidays_name, sort_cols, text_cols)   # once per process; no-op unless kept
     holidays = _holidays(root, holidays_name)

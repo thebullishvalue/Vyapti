@@ -9,6 +9,7 @@ import pandas as pd
 
 from . import bhavcopy, narrative, study
 from . import indicators as ind
+from .clock import today_ist
 from .data import COMPLETE_SHARE, WARMUP_CALENDAR_DAYS, MarketData, download_market_data
 from .notices import still_trading
 from .universe import COMMODITIES, CURRENCY, ETF_30, INDIA, US, Universe, resolve_universe
@@ -20,7 +21,6 @@ ARCHIVE_INDEX = {
     "NIFTY SMLCAP 100": ("NIFTY FREE FLOAT SMALLCAP 100", "NIFTY SMALLCAP 100"),
     "NIFTY FIN SERVICE": ("NIFTY FINANCIAL SERVICES",),
 }
-IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 MAX_INDEX_GAP = 5           # sessions an index's last close is carried over days it did not print
 
 
@@ -247,7 +247,7 @@ def _add_unpublished(universe: Universe, data: MarketData, end_date, download, t
     the constituents for is held back instead, and one on which most did not move is not a session:
     Yahoo repeats the last prices on some exchange holidays.
     """
-    today = today or datetime.datetime.now(IST).date()
+    today = today or today_ist()
     last = data.close.index[-1]
     until = min(end_date, today)
     if until < today - datetime.timedelta(days=bhavcopy.HOLIDAY_AFTER_DAYS) or not bhavcopy.weekdays(

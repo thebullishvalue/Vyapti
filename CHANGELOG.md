@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.15.2] — 2026-12-27
+### Fixed
+- **"Today" is India's date everywhere.** NSE's archive, Yahoo's prices and the command line took it from the server's clock, which is a day
+  behind from midnight to 05:30 IST: the command line then asked for the day before, and a holiday was remembered a day late.
+- A live session in New York is still read when the date chosen is yesterday's in India, where midnight has passed.
+
 ## [3.15.1] — 2026-12-27
 ### Fixed
 - **The age of the data is counted in NSE sessions.** Thursday's close read "T-3" on a Sunday after a holiday, with nothing newer to be had.
