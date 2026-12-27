@@ -101,7 +101,7 @@ from ui.components import (
 )
 from ui.tabs import tab_data, tab_engine, tab_method, tab_record, tab_sectors
 from ui.tabs.tab_landing import render_landing_page
-from ui.theme import inject_css, keep_day, keep_pick, keep_view, kept_appearance, progress_bar
+from ui.theme import inject_css, keep_day, keep_pick, keep_view, kept_appearance, one_stays, progress_bar
 
 PAGE_ICON = (  # Tattva's exact tab icon (its cobalt ring-and-line mark), the same bytes as every member's, so the
                # family's tabs match
@@ -345,7 +345,7 @@ def _render_appearance_control() -> None:
     with st.container(key="appearance"):
         st.markdown('<div class="sidebar-title">Appearance</div>', unsafe_allow_html=True)
         mode = st.segmented_control(
-            "Appearance", list(APPEARANCES), key="theme_mode", default=theme_choice(),
+            "Appearance", list(APPEARANCES), key="theme_mode", on_change=one_stays("theme_mode", theme_choice()),
             label_visibility="collapsed", help="Slate — dark, for working. Paper — light, for reading and print.",
         )
         if mode is not None and mode != theme_choice():
