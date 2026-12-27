@@ -59,7 +59,7 @@ def heatmap_frame(a, start, end) -> pd.DataFrame:
 
 def render(a, view: pd.DataFrame, tf: str) -> None:
     sec = a.sectors
-    unit = a.universe.unit.lower()
+    unit = a.universe.units
     if sec.empty:
         render_note(f"No sector has at least {MIN_SECTOR_MEMBERS} {unit}, so sector breadth is not shown.")
         return
@@ -83,7 +83,7 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
     render_section_header(
         "Sector Breadth, Week by Week",
         "Each sector's Relative Breadth at the end of every week. Green where the sector was oversold; "
-        "lighter to darker slate from neutral to overbought. Lowest latest reading at the top.",
+        "grey shades run from neutral to overbought. Lowest latest reading at the top.",
         icon="activity",
     )
     frame = heatmap_frame(a, view.index[0], view.index[-1])
@@ -102,7 +102,7 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
     )
     table = sec.assign(Zone=sec["Zone"].str.title(), Direction=sec["Direction"].str.title(),
                        **{"Move_1M_%": [fmt.signed(v, 1) for v in sec["Move_1M_%"]]}).rename(
-        columns={"Relative_Breadth": "Rel Breadth", "Move_1M_%": "Last month %"})
+        columns={"Relative_Breadth": "Rel Breadth", "Move_1M_%": "Last month %", "Stocks": a.universe.unit})
     render_table_panel(table, key="sector-table", label_col="Sector", sign_color_cols={"Last month %"},
                        context=f"{a.universe.name} · {len(table)} sectors · oversold first",
                        col_precision={"Rel Breadth": 3}, max_height=560)

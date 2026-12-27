@@ -111,7 +111,8 @@ def reading(view: pd.DataFrame, panel: pd.DataFrame, zone_ev: pd.DataFrame, rece
         "RISING": "the A/D line is above its 50-session average, so the longer breadth trend is **rising**",
         "FALLING": "the A/D line is below its 50-session average, so the longer breadth trend is **falling**",
     }.get(last["Breadth_Trend"])
-    today = (f"Latest session: {int(last['Advances']):,} {unit.lower()} advanced and {int(last['Declines']):,} "
+    units = unit if unit == "ETFs" else unit.lower()
+    today = (f"Latest session: {int(last['Advances']):,} {units} advanced and {int(last['Declines']):,} "
              f"declined (A/D ratio {last['AD_Ratio']:.2f})")
     paras.append(today + (f"; {trend_txt}." if trend_txt else "."))
     return paras

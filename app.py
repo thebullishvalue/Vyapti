@@ -99,6 +99,7 @@ from ui.components import (
     render_ticker,
     render_top_bar,
 )
+from ui.market_days import last_closed_day, sessions_between
 from ui.tabs import tab_data, tab_engine, tab_method, tab_record, tab_sectors
 from ui.tabs.tab_landing import render_landing_page
 from ui.theme import inject_css, keep_day, keep_pick, keep_view, kept_appearance, one_stays, progress_bar
@@ -182,9 +183,9 @@ def universe_line(a) -> str:
     """The universe as the run log and the Data page state it."""
     u = a.universe
     if u.point_in_time:
-        return (f"{u.name} · {int(a.last['Total']):,} {u.unit.lower()} traded on {fmt.when(a.asof)} · "
+        return (f"{u.name} · {int(a.last['Total']):,} {u.units} traded on {fmt.when(a.asof)} · "
                 f"{a.data.close.shape[1]:,} listed over the history")
-    return f"{u.name} · {a.data.close.shape[1]} of {len(u.tickers)} {u.unit.lower()} priced"
+    return f"{u.name} · {a.data.close.shape[1]} of {len(u.tickers)} {u.units} priced"
 
 
 def _result_card(a) -> dict:
@@ -254,7 +255,7 @@ def _run(params: dict, slot) -> object | None:
                 console.item("Judged against", f"{universe.benchmark_name} · {data.benchmark_source}")
         else:
             _step(slot, 25, "Downloading Prices",
-                  f"{len(universe.tickers)} {universe.unit.lower()} · Yahoo Finance · since {start:%b %Y}")
+                  f"{len(universe.tickers)} {universe.units} · Yahoo Finance · since {start:%b %Y}")
             data = load_data(universe, start, params["asof"],
                              download=lambda t, s, e, benchmark, invert: load_market_data(
                                  tuple(t), s, e, benchmark, tuple(invert)))
@@ -438,7 +439,8 @@ def main() -> None:
         evidence = st.selectbox("Judge against", list(EVIDENCE_YEARS), key="evidence_years",
                                 help="How much history decides what each reading has meant. Longer is "
                                      "more reliable and slower to load.")
-        asof = st.date_input("As of", min_value=today - timedelta(days=3652), max_value=today, key="asof_date",
+        asof = st.date_input("As of", format="DD/MM/YYYY",
+                             min_value=today - timedelta(days=3652), max_value=today, key="asof_date",
                              help="Read breadth as it stood on this date.")
         render_control_hint("Oscillators and record always use the full history")
 
@@ -496,8 +498,7 @@ def main() -> None:
 
     last_two = a.price.tail(2).to_numpy()
     change = float((last_two[1] / last_two[0] - 1) * 100) if len(last_two) == 2 and last_two[0] else None
-    age = (pd.Timestamp(min(today, params["asof"])) - a.asof).days
-    status_label, status_tone = fmt.age_label(age)
+    status_label, status_tone = fmt.age_label(sessions_between(a.asof, min(last_closed_day(), params["asof"])))
     if params["asof"] < today:
         status_label, status_tone = f"AS OF {a.asof:%d %b %Y}".upper(), "info"
 

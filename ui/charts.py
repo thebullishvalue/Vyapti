@@ -144,4 +144,6 @@ def sector_heatmap(frame: pd.DataFrame) -> go.Figure:
     fig.update_yaxes(showgrid=False, zeroline=False, tickfont=dict(size=12), showspikes=False, tickmode="array",
                      tickvals=list(frame.columns), ticktext=["<br>".join(wrap(str(c), 19)) for c in frame.columns])
     fig.update_xaxes(showgrid=False, showspikes=False)
+    # the year under its month: beside it, a phone tilted them
+    fig.update_xaxes(tickformatstops=[dict(dtickrange=["M1", "M12"], value="%b\n%Y")])
     return fig

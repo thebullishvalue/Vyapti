@@ -214,6 +214,11 @@ class Universe:
             return self.unit_name
         return "Stocks" if self.kind in (INDIA, US, INDIA_MARKET) else "Assets"
 
+    @property
+    def units(self) -> str:
+        """The unit inside a sentence: "stocks", "assets", and "ETFs", which had come out as "etfs"."""
+        return self.unit if self.unit == "ETFs" else self.unit.lower()
+
 
 def index_options(kind: str) -> list[str]:
     if kind == INDIA:

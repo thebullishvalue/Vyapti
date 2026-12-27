@@ -37,7 +37,7 @@ from breadth.study import (
     MIN_EVENTS,
     MIN_SESSIONS,
 )
-from ui.components import panel, render_section_header
+from ui.components import _glue, panel, render_section_header
 
 _fib = ", ".join(str(p) for p in FIB_PERIODS)
 
@@ -51,7 +51,7 @@ def method_html(rows) -> str:
         term, rule, role = (*row, "")[:3]
         tag = f'<span class="role">{html_mod.escape(role)}</span>' if role else ""
         out.append(f'<div class="lookback-row prose"><span class="lbl">{html_mod.escape(term)}{tag}</span>'
-                   f'<span class="val">{html_mod.escape(rule)}</span></div>')
+                   f'<span class="val">{_glue(html_mod.escape(rule))}</span></div>')
     return f'<div class="panel-specs method-specs">{"".join(out)}</div>'
 
 
