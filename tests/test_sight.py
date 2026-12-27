@@ -135,7 +135,8 @@ def test_a_greek_letter_keeps_its_case_in_a_heading():
 def test_a_figure_is_never_cut_in_two():
     """At 1280px the last digit of a portfolio's value stood on a line of its own."""
     assert components._figure("₹25,93,005.97") == '<h2 data-n="13"><span>₹25,93,005.97</span></h2>'
-    assert components._figure("NIFTY TOTAL MARKET").startswith('<h2 data-n="6">') and 'data-n="0"' in components._figure("")
+    assert components._figure("NIFTY TOTAL MARKET").startswith('<h2 data-n="6">')
+    assert 'data-n="0"' in components._figure("")
     assert ".metric-card h2[data-n] { container-type: inline-size; }" in CSS
 
 
@@ -162,3 +163,13 @@ def test_a_separator_never_starts_a_line_nor_a_sign_ends_one():
     from ui.components import _glue
     assert _glue("a \u00b7 b") == "a\u00a0\u00b7 b"
     assert _glue("\u2212\u20b9446.20") == "\u2212\u2060\u20b9446.20"
+
+
+def test_no_message_has_a_coloured_edge():
+    for rule in re.findall(r"[^{}]*stAlertContent[^{}]*\{[^{}]*\}", CSS):
+        assert not re.search(r"border-left-color:\s*var\(--(short|caution|system|long|accent)", rule), rule
+
+
+def test_a_chart_groups_as_the_page_does():
+    from ui.theme import PLOTLY_CONFIG
+    assert PLOTLY_CONFIG["locales"][PLOTLY_CONFIG["locale"]]["format"]["grouping"][:2] == [3, 2]
