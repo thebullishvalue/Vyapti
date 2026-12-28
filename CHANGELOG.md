@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.17.1] — 2026-12-28
+### Fixed
+- **The note behind the small ? on a card is whole.** On a phone the left card's note ran 44px off the page. A note is
+  now a little wider than its card, wherever the card stands.
+
+---
+
 ## [3.17.0] — 2026-12-28
 Every word on the pages was read beside the code that makes the figure. No reading, zone or record changed.
 ### Fixed
