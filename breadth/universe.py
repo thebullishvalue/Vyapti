@@ -341,8 +341,8 @@ def get_etf30_universe() -> Universe:
         names={i: n for i, (_, n, _) in ETF_30_META.items()},
         symbols={i: sym for i, (sym, _, _) in ETF_30_META.items()},
         loader="nse_bhavcopy", unit_name="ETFs",
-        source=f"NSE bhavcopy archive · {len(isins)} ETFs from the Samhita portfolio sheet, followed by ISIN "
-               f"through symbol changes",
+        source=f"{len(isins)} ETFs from the Samhita portfolio sheet, priced from NSE's daily files and followed "
+               f"through changes of symbol",
     )
 
 
@@ -366,7 +366,7 @@ def get_india_universe(index: str) -> Universe:
     return Universe(
         kind=INDIA, name=index, tickers=list(FALLBACK_TICKERS), benchmark=BENCHMARKS.get(index),
         loader="nse_bhavcopy",
-        source=f"Built-in fallback list ({len(FALLBACK_TICKERS)} large caps, NOT the actual index)",
+        source=f"a built-in list of {len(FALLBACK_TICKERS)} large companies, not the index's own",
         is_fallback=True,
     )
 
@@ -391,7 +391,7 @@ def get_us_universe(index: str) -> Universe:
                                 transform=lambda s: s.replace(".", "-"))
     if index == "DOW JONES":
         return Universe(kind=US, name=index, tickers=list(DOW_JONES_TICKERS), benchmark=BENCHMARKS[index],
-                        source=f"Built-in list ({len(DOW_JONES_TICKERS)} tickers), Wikipedia unavailable",
+                        source=f"a built-in list of {len(DOW_JONES_TICKERS)} companies, as Wikipedia could not be read",
                         is_fallback=True)
     raise ConstituentFetchError(f"Could not fetch {index} constituents from Wikipedia")
 
@@ -402,7 +402,7 @@ def get_commodity_universe() -> Universe:
         kind=COMMODITIES, name=COMMODITIES, tickers=tickers,
         sectors={t: g for t, (_, g) in COMMODITIES_META.items()},
         names={t: n for t, (n, _) in COMMODITIES_META.items()},
-        source=f"Built-in futures list ({len(tickers)} contracts)",
+        source=f"{len(tickers)} futures contracts, a fixed list",
     )
 
 
@@ -413,7 +413,7 @@ def get_currency_universe() -> Universe:
         sectors={t: g for t, (_, g, _) in CURRENCY_META.items()},
         names={t: n for t, (n, _, _) in CURRENCY_META.items()},
         invert=[t for t, (_, _, inv) in CURRENCY_META.items() if inv],
-        source=f"Built-in list ({len(tickers)} currencies, all oriented vs USD)",
+        source=f"{len(tickers)} currencies, a fixed list, each measured against the US dollar",
     )
 
 
@@ -440,7 +440,7 @@ def get_nse_all_universe() -> Universe:
         # Judged against NIFTY TOTAL MARKET from NSE's index archive (set by the loader, which falls
         # back to NIFTY 500 for a record older than that index); Yahoo carries neither series in full.
         benchmark=None, benchmark_name="NIFTY TOTAL MARKET", loader="nse_bhavcopy", point_in_time=True,
-        source="NSE bhavcopy archive · every main-board company, as each session recorded it"
+        source="every main-board company, as NSE's daily files recorded it each session"
                + ("" if industries else " · industries unavailable (NSE index file unreachable)"),
     )
 

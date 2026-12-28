@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ---
 
+## [3.17.0] — 2026-12-28
+Every word on the pages was read beside the code that makes the figure. No reading, zone or record changed.
+### Fixed
+- **The Reading said "Custom Breadth is above Relative Breadth" when it was not.** The direction changes only past a gap of 0.005, and
+  inside it the last one stands: on about one session in ten the sentence was untrue. It now says the two are too close to change it.
+- **Momentum is said to be a 3-session average**, which it is. "The Relative A/D Ratio is positive" was untrue of the latest session on
+  about one in three.
+- **"What would change it" no longer names a turn already made.** With Custom Breadth already above, it said a turn would be Custom
+  Breadth crossing above. It now names the move that would undo it.
+- **The rail no longer says the record uses the full history**: it uses the years chosen under Judge against.
+- "The index" is not said of the commodity, currency and ETF lists, which have none, nor that it "usually" did something the record
+  states as an average. Overbought is "strong", not "stretched", and neutral is not "the normal range": in most markets breadth is
+  overbought on half of all sessions.
+- The Data page says the A/D line is counted from the window's first session, so it changes with the window. The sectors chart says when its
+  last week is still open.
+- "0th" and "100th percentile", "1 episodes" and "1 sessions ago" are gone. The start page counts the ETF list among the Indian choices.
+### Changed
+- **No line stands loose between panels.** Notes are at the foot of the table they explain, an empty table says what to do, and
+  how the prices were read is one card on the Data page.
+- When a run or a page fails, the page says what to do. The program's own error goes to the log.
+- Every choice has a help note. The Constituents filter shows its name.
+- Plainer words: "Average coverage", "Basket", "Average", "Std dev", "Counted".
+
 ## [3.16.1] — 2026-12-28
 ### Fixed
 - **The log keeps to those who use the app.** Streamlit runs the app by itself every few minutes to see that it works, and

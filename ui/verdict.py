@@ -17,10 +17,10 @@ from breadth.narrative import ZONE_MEANING
 _TIER = {"FAVOURABLE": "favourable", "NORMAL": "normal", "UNFAVOURABLE": "unfavourable", "MIXED": "normal",
          "TOO FEW CASES": "norecord"}
 _ACTION = {
-    "FAVOURABLE": ("BETTER THAN NORMAL", "the index has usually done better than normal from here"),
-    "NORMAL": ("ABOUT NORMAL", "the index has usually done about as well as normal from here"),
-    "UNFAVOURABLE": ("WORSE THAN NORMAL", "the index has usually done worse than normal from here"),
-    "MIXED": ("MIXED RECORD", "how often the index rose and how far it moved point different ways"),
+    "FAVOURABLE": ("BETTER THAN NORMAL", "{ix} has done better than usual in the month after such sessions"),
+    "NORMAL": ("ABOUT NORMAL", "{ix} has done about as well as usual in the month after such sessions"),
+    "UNFAVOURABLE": ("WORSE THAN NORMAL", "{ix} has done worse than usual in the month after such sessions"),
+    "MIXED": ("MIXED RECORD", "how often {ix} rose and how far it moved point different ways"),
     "TOO FEW CASES": ("TOO FEW CASES", "too little history in this zone to say what it means here"),
 }
 _CLASS = {"FAVOURABLE": "buy", "UNFAVOURABLE": "sell"}
@@ -35,7 +35,7 @@ def position(series: pd.Series) -> float:
 
 
 def _ordinal(p: float) -> str:
-    n = int(round(p * 100))
+    n = min(99, max(1, int(round(p * 100))))         # "0th" and "100th" are not places in a history
     suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
     return f"{n}{suffix} percentile"
 
@@ -73,6 +73,7 @@ def build_read(a) -> dict:
         chip = (f"{eps} EPISODES · UP {row['Up_1M_%']:.0f}% VS {base['Up_1M_%']:.0f}% "
                 f"ONE MONTH LATER")
     action_label, prose = _ACTION[label]
+    prose = prose.format(ix=a.index_name)
 
     # ── Evidence rows: each oscillator in its own history ────────────────
     gap = p["Custom_Breadth"] - p["Relative_Breadth"]
@@ -114,13 +115,13 @@ def build_read(a) -> dict:
     # warning, and is drawn in neutral ink, as the overbought zone itself is.
     risk = note = None
     if zone == "OVERSOLD" and last["Direction"] == "DETERIORATING":
-        risk = "No turn yet: Custom Breadth is still below Relative Breadth, and oversold readings can deepen."
+        risk = "No turn yet: breadth is still deteriorating, and oversold readings can deepen."
     elif zone == "OVERBOUGHT" and zev.loc["OVERBOUGHT", "Time_%"] >= 35:
         note = (f"Overbought is common here: breadth has been above {OVERBOUGHT:.2f} on "
                 f"{zev.loc['OVERBOUGHT', 'Time_%']:.0f}% of sessions since {since}.")
     caveat = None
     if a.universe.is_fallback:
-        caveat = "Built-in substitute constituents are in use; this is not the selected index."
+        caveat = "A built-in list stands in for the index's members. This reads that list, not the index."
     elif a.expects_index and not a.uses_index:
         caveat = f"No index price was available; the record is measured on {a.index_name}."
 
@@ -137,5 +138,6 @@ def build_read(a) -> dict:
         "trust": {"tier": _TIER[label], "chip": chip},
         "action": {"level": _TIER[label], "label": action_label, "prose": prose},
         "foot": (f"Bars place each reading in its own history since {since}. "
-                 f"Evidence is shown, not added into a score."),
+                 f"Green and red say which way breadth is moving; on the first row, whether the record is better or "
+                 f"worse than normal. Evidence is shown, not added into a score."),
     }

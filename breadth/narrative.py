@@ -4,16 +4,16 @@ from __future__ import annotations
 
 import pandas as pd
 
-from .indicators import OVERBOUGHT, OVERSOLD
+from .indicators import DIRECTION_BAND, OVERBOUGHT, OVERSOLD
 from .study import CROSSING_VERB, MIN_EVENTS
 
 ZONE_LABEL = {"OVERSOLD": "Oversold", "NEUTRAL": "Neutral", "OVERBOUGHT": "Overbought"}
 ZONE_MEANING = {
     "OVERSOLD": f"Breadth is washed out. Decliners have outnumbered advancers for long enough to push "
                 f"Relative Breadth below {OVERSOLD:.2f}.",
-    "NEUTRAL": f"Breadth is in its normal range, between the oversold ({OVERSOLD:.2f}) and overbought "
-               f"({OVERBOUGHT:.2f}) lines.",
-    "OVERBOUGHT": f"Breadth is stretched. Advancers have outnumbered decliners for long enough to push "
+    "NEUTRAL": f"Breadth is neither weak nor strong: Relative Breadth is between the oversold ({OVERSOLD:.2f}) and "
+               f"overbought ({OVERBOUGHT:.2f}) lines.",
+    "OVERBOUGHT": f"Breadth is strong. Advancers have outnumbered decliners for long enough to push "
                   f"Relative Breadth above {OVERBOUGHT:.2f}.",
 }
 
@@ -27,6 +27,10 @@ def _n(n: int, word: str = "session") -> str:
 
 def _ago(n: int) -> str:
     return "in the latest session" if n == 0 else f"{_n(n)} ago"
+
+
+def _gap(x: float) -> str:
+    return "less than 0.001" if x < 0.0005 else f"{x:.3f}"
 
 
 def percentile(panel: pd.DataFrame) -> float:
@@ -76,18 +80,18 @@ def reading(view: pd.DataFrame, panel: pd.DataFrame, zone_ev: pd.DataFrame, rece
     paras.append(where)
 
     # 2. Which way it is moving, and whether daily momentum agrees.
-    if improving and mom_pos:
-        move = (f"Custom Breadth ({cb:.3f}) is above Relative Breadth and the Relative A/D Ratio is positive: "
-                f"participation is **improving, and daily momentum confirms it**.")
-    elif improving:
-        move = (f"Custom Breadth ({cb:.3f}) is above Relative Breadth, so participation is **improving**, "
-                f"but the Relative A/D Ratio is negative: the improvement is losing pace.")
-    elif mom_pos:
-        move = (f"Custom Breadth ({cb:.3f}) is below Relative Breadth, so participation is **deteriorating**, "
-                f"but the Relative A/D Ratio is positive: the decline may be slowing.")
+    # The direction flips only past a small gap, and momentum is a 3-session average. The sentence says what
+    # each word was decided on: the plain "is above" was untrue on one session in ten, "is positive" on one in three.
+    held = (cb > rb) != improving
+    line = (f"Custom Breadth ({cb:.3f}) is within {DIRECTION_BAND} of Relative Breadth, "
+            f"too close to change the direction"
+            if held else f"Custom Breadth ({cb:.3f}) is {'above' if improving else 'below'} Relative Breadth")
+    word = ("still " if held else "") + f"**{'improving' if improving else 'deteriorating'}**"
+    mom = f"the 3-session average of the Relative A/D Ratio is {'positive' if mom_pos else 'negative'}"
+    if improving == mom_pos:
+        move = f"{line}, so participation is {word}. Daily momentum agrees: {mom}."
     else:
-        move = (f"Custom Breadth ({cb:.3f}) is below Relative Breadth and the Relative A/D Ratio is negative: "
-                f"participation is **deteriorating, and daily momentum confirms it**.")
+        move = f"{line}, so participation is {word}. Daily momentum does not agree: {mom}."
 
     # 3. What that means in the context of the zone.
     if zone == "OVERSOLD":
@@ -102,8 +106,8 @@ def reading(view: pd.DataFrame, panel: pd.DataFrame, zone_ev: pd.DataFrame, rece
         ctx = ("Breadth is firming again after cooling off from overbought." if improving else
                "Breadth is cooling off from overbought.")
     else:
-        ctx = ("Breadth is drifting higher within the normal range." if improving else
-               "Breadth is drifting lower within the normal range.")
+        ctx = ("Breadth is drifting higher between the two lines." if improving else
+               "Breadth is drifting lower between the two lines.")
     paras.append(move + " " + ctx)
 
     # 4. Latest session and the longer breadth trend.
@@ -128,28 +132,32 @@ def _evidence(cev: pd.DataFrame, base: pd.Series, key: str, index_name: str) -> 
                 f"follow-through: too few to read.")
     return (f" Of the {n} past times, {index_name} was higher a month later in "
             f"{row['Up_1M_%']:.0f}% (average {row['Avg_1M_%']:+.1f}%), against {base['Up_1M_%']:.0f}% "
-            f"(average {base['Avg_1M_%']:+.1f}%) for any month.")
+            f"(average {base['Avg_1M_%']:+.1f}%) after any session.")
 
 
 def watch(view: pd.DataFrame, cev: pd.DataFrame, base: pd.Series, index_name: str) -> list[str]:
     """What would change the reading, with distances in oscillator units and the history of each outcome."""
     last = view.iloc[-1]
     rb, cb, zone = last["Relative_Breadth"], last["Custom_Breadth"], last["Zone"]
+    # What would flip the direction from where it stands: a turn already made is not something to wait for.
+    improving = last["Direction"] == "IMPROVING"
+    flip = (f"Custom Breadth ({cb:.3f}) {'falling' if improving else 'rising'} more than {DIRECTION_BAND} "
+            f"{'below' if improving else 'above'} Relative Breadth ({rb:.3f}).")
     if zone == "OVERSOLD":
         return [
-            f"**A turn:** Custom Breadth ({cb:.3f}) crossing above Relative Breadth ({rb:.3f}).",
-            f"**The exit:** Relative Breadth rising {OVERSOLD - rb:.3f} to get back above {OVERSOLD:.2f}."
+            f"**{'The turn failing' if improving else 'A turn'}:** {flip}",
+            f"**The exit:** Relative Breadth rising {_gap(OVERSOLD - rb)} to get back above {OVERSOLD:.2f}."
             + _evidence(cev, base, "OS_OUT", index_name),
         ]
     if zone == "OVERBOUGHT":
         return [
-            f"**Fading:** Custom Breadth ({cb:.3f}) crossing below Relative Breadth ({rb:.3f}).",
-            f"**The exit:** Relative Breadth falling {rb - OVERBOUGHT:.3f} to get back below {OVERBOUGHT:.2f}."
+            f"**{'Fading' if improving else 'Strength returning'}:** {flip}",
+            f"**The exit:** Relative Breadth falling {_gap(rb - OVERBOUGHT)} to get back below {OVERBOUGHT:.2f}."
             + _evidence(cev, base, "OB_OUT", index_name),
         ]
     return [
-        f"**Downside:** a {rb - OVERSOLD:.3f} decline in Relative Breadth would make breadth oversold."
+        f"**Downside:** a fall of {_gap(rb - OVERSOLD)} in Relative Breadth would make breadth oversold."
         + _evidence(cev, base, "OS_IN", index_name),
-        f"**Upside:** a {OVERBOUGHT - rb:.3f} rise would make breadth overbought."
+        f"**Upside:** a rise of {_gap(OVERBOUGHT - rb)} would make breadth overbought."
         + _evidence(cev, base, "OB_IN", index_name),
     ]

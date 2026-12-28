@@ -16,13 +16,25 @@ import pandas as pd
 
 from breadth.study import COOLDOWN, EPISODE_GAP, enough, judge
 from ui import format as fmt
-from ui.components import render_kpi_strip, render_note, render_section_header, render_table_panel
+from ui.components import render_empty_state, render_kpi_strip, render_section_header, render_table_panel
 
 VERSUS = {"FAVOURABLE": "Better", "NORMAL": "Normal", "UNFAVOURABLE": "Worse", "MIXED": "Mixed"}
 VERSUS_LONG = {"FAVOURABLE": "Better than normal", "NORMAL": "About normal", "UNFAVOURABLE": "Worse than normal",
                "MIXED": "Mixed record"}
 _TONE = {"FAVOURABLE": "success", "NORMAL": "neutral", "UNFAVOURABLE": "danger", "MIXED": "neutral"}
 _ZONES = ("OVERSOLD", "NEUTRAL", "OVERBOUGHT")
+
+
+def _n(n, word: str) -> str:
+    return f"{int(n):,} {word}{'s' if int(n) != 1 else ''}"
+
+
+def members_note(a) -> str:
+    """Who the history counts, which decides how far it can be trusted."""
+    if a.universe.point_in_time:
+        return "Every session counts the companies listed that day, delisted ones included."
+    return (f"The history counts today's {a.universe.units} in {a.universe.name}: any that have left since are missing, "
+            f"which can flatter it.")
 
 
 def zone_cards(a) -> list[dict]:
@@ -37,12 +49,13 @@ def zone_cards(a) -> list[dict]:
             "value": f"{r['Up_1M_%']:.0f}%" if ok else "—",
             "subtext": (f"{VERSUS_LONG[verdict]} · avg {r['Avg_1M_%']:+.1f}% · "
                         f"{int(r['Episodes'])} episodes" if ok
-                        else f"too few: {int(r['Episodes'])} episodes · {int(r['N_1M'])} sessions"),
+                        else f"too few to judge · {_n(r['Episodes'], 'episode')} · {_n(r['N_1M'], 'session')}"),
             "color_class": _TONE[verdict] if verdict else "neutral",
-            "tooltip": "Share of sessions in this zone after which the index was higher one month later.",
+            "tooltip": f"How often {a.index_name} was higher one month after a session in this zone. Avg is its average move.",
         })
     cards.append({"label": "Any session", "value": f"{base['Up_1M_%']:.0f}%",
-                  "subtext": f"The baseline · avg {base['Avg_1M_%']:+.1f}% · {int(base['N_1M']):,} sessions",
+                  "subtext": f"Every zone together · avg {base['Avg_1M_%']:+.1f}% · {int(base['N_1M']):,} sessions",
+                  "tooltip": "What the zones are compared with: the month after every session in this history.",
                   "color_class": "accent"})
     return cards
 
@@ -97,8 +110,8 @@ def render(a) -> None:
     # ── 1 · TRUST ─────────────────────────────────────────────────────────
     render_section_header(
         "Zone Record",
-        f"How often {a.index_name} was higher one month after a session in each zone, against any "
-        f"session. Green is a zone whose record is better than normal; red, worse.",
+        f"How often {a.index_name} was higher one month after a session in each zone, and after any session. "
+        f"A green zone has a better record than normal; a red one, worse.",
         icon="shield", accent="emerald",
     )
     render_kpi_strip(zone_cards(a), max_cols=4, key="record-zones")
@@ -106,8 +119,8 @@ def render(a) -> None:
     # ── 2 · ANCHOR ────────────────────────────────────────────────────────
     render_section_header(
         "By Zone",
-        "Share of sessions spent in each zone, the number of separate episodes behind it, and the "
-        "index one and three months later.",
+        f"Share of sessions spent in each zone, the separate episodes behind it, and {a.index_name} one and three "
+        f"months later: Up is how often it was higher, Avg its average move.",
         icon="bar-chart",
     )
     render_table_panel(
@@ -115,13 +128,15 @@ def render(a) -> None:
         sign_color_cols={"Avg 1M %", "Avg 3M %"},
         col_precision={"Share %": 0, "Episodes": 0, "Up 1M %": 0, "Up 3M %": 0},
         max_height=200,
+        footer=f"Green and red are the sign of the average move; the last column is the comparison with any session, "
+               f"on the one-month figures. {members_note(a)} Past patterns are evidence, not a guarantee.",
     )
 
     # ── 3 · STATE ─────────────────────────────────────────────────────────
     render_section_header(
         "By Crossing",
         f"Measured from the day Relative Breadth crossed a zone line. A repeat crossing within "
-        f"{COOLDOWN} sessions of the last one is not counted again.",
+        f"{COOLDOWN} sessions of the last one counted is left out.",
         icon="crosshair", accent="cyan",
     )
     render_table_panel(
@@ -140,16 +155,13 @@ def render(a) -> None:
     )
     ep = episode_table(a)
     if ep.empty:
-        render_note("Breadth has not been oversold in this history.")
+        render_empty_state("No oversold episodes", f"Breadth has not been oversold since {since}.",
+                           action_label="Choose more years under Judge against")
     else:
         render_table_panel(
-            ep, key="record-episodes", context=f"{len(ep)} episodes", label_col="Began",
+            ep, key="record-episodes", context=f"{a.universe.name} · {_n(len(ep), 'episode')}", label_col="Began",
             sign_color_cols={c for c in ep.columns if c.endswith("%")},
             col_precision={"Lowest Rel Breadth": 3}, max_height=420,
+            footer="Sessions runs from the first to the last, short breaks included; the move during is over the same "
+                   "stretch, and the one a month after is from its first day.",
         )
-    if a.universe.point_in_time:
-        render_note("This history is point-in-time: every session counts the companies listed that day, "
-                    "delisted ones included. Past patterns are evidence, not a guarantee.")
-    else:
-        render_note(f"History uses today's {a.universe.units} in {a.universe.name}, so any that have since "
-                    f"left it are missing. Past patterns are evidence, not a guarantee.")

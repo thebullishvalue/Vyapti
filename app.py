@@ -14,6 +14,7 @@ Usage:
 from __future__ import annotations
 
 import datetime as dt
+import html
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -44,7 +45,6 @@ for attempt in boot.attempts():
         from ui import format as fmt
         from ui import usage
         from ui.components import (
-            render_control_hint,
             render_empty_state,
             render_nav_brand,
             render_notice_rail,
@@ -154,7 +154,7 @@ def _result_card(a) -> dict:
     }
     if a.recent:
         k, ago = a.recent[0]
-        card["Last crossing"] = f"{CROSSING_TEXT[k].removeprefix('Breadth ').lower()}, {ago} sessions ago"
+        card["Last crossing"] = f"{CROSSING_TEXT[k].removeprefix('Breadth ').lower()}, {ago} session{'s' * (ago != 1)} ago"
     return card
 
 
@@ -280,7 +280,7 @@ def tape_symbol(name: str) -> str:
 
 def tape_frame(a) -> pd.DataFrame:
     """The tape: the index, then every sector's equal-weighted level — the run's own data."""
-    cols = {a.index_name if a.uses_index else "EW BASKET": a.price}
+    cols = {a.index_name if a.uses_index else "BASKET": a.price}
     for sector, osc in sorted(a.sector_osc.items()):
         cols[tape_symbol(sector)] = 100 * (1 + osc["EW_Return"].fillna(0)).cumprod()
     return pd.DataFrame(cols).loc[:a.asof].tail(2)
@@ -389,23 +389,25 @@ def main() -> None:
     with st.sidebar:
         render_nav_brand()
         st.markdown('<div class="sidebar-title">Market</div>', unsafe_allow_html=True)
-        kind = st.selectbox("Universe", uv.UNIVERSE_KINDS, key="universe_kind")
+        kind = st.selectbox("Universe", uv.UNIVERSE_KINDS, key="universe_kind",
+                            help="What to count: the whole Indian market, one index, or a fixed list of futures or "
+                                 "currencies.")
         options = uv.index_options(kind)
         if len(options) > 1:
             if st.session_state.get("universe_index") not in options:
                 st.session_state["universe_index"] = "NIFTY 500" if "NIFTY 500" in options else options[0]
-            index = st.selectbox("Index", options, key="universe_index")
+            index = st.selectbox("Index", options, key="universe_index",
+                                 help="The index, or the thirty ETFs, whose members are counted.")
         else:
             index = options[0]
 
         st.markdown('<div class="sidebar-title">Record</div>', unsafe_allow_html=True)
         evidence = st.selectbox("Judge against", list(EVIDENCE_YEARS), key="evidence_years",
-                                help="How much history decides what each reading has meant. Longer is "
-                                     "more reliable and slower to load.")
+                                help="How many years decide what each reading has meant, whatever the chart window. More "
+                                     "years are more reliable and slower to load.")
         asof = st.date_input("As of", format="DD/MM/YYYY",
                              min_value=today - timedelta(days=3652), max_value=today, key="asof_date",
                              help="Read breadth as it stood on this date.")
-        render_control_hint("Oscillators and record always use the full history")
 
         st.markdown('<div class="sidebar-title">Session</div>', unsafe_allow_html=True)
         wanted = {"kind": kind, "index": index, "asof": asof, "years": EVIDENCE_YEARS[evidence]}
@@ -420,13 +422,13 @@ def main() -> None:
             st.rerun()
         if current is not None:
             if st.button("Refresh data", width="stretch",
-                         help="Fetch constituents and prices again now, bypassing the caches."):
+                         help="Read the list of members and the latest prices again now. NSE's past sessions are kept."):
                 usage.event("session", "reset", by="Refresh data")
                 load_market_data.clear()
                 load_universe.clear()
                 st.session_state.pop("results_cache", None)
                 st.rerun()
-            if st.button("Start over", width="stretch", help="Clear this session's results."):
+            if st.button("Start over", width="stretch", help="Clear the results and go back to the start page."):
                 usage.event("session", "reset", by="Start over")
                 for k in ("run_params", "results_cache"):
                     st.session_state.pop(k, None)
@@ -442,15 +444,16 @@ def main() -> None:
         a = _run(params, progress_slot)
     except Exception as exc:                                  # noqa: BLE001 — a boundary, not a crash
         progress_slot.empty()
-        reason = str(exc)
+        # NSE's own refusals are written for a reader; anything else is the program's, and is in the log.
+        reason = html.escape(str(exc)) if type(exc) is ConnectionError else (
+            "The prices or the list of members could not be read, so there is nothing to show.")
         _hidden_pages(lambda: render_empty_state(
             "The analysis could not run", reason, eyebrow="Run failed",
-            action_label="Check the market in the rail, then Run analysis again"), failed="the analysis failed")
+            action_label="Wait a minute, then choose Re-run analysis. If it fails again, try another market"), failed="the analysis failed")
         return
     if a is None:
         _hidden_pages(lambda: render_empty_state(
-            "Not enough data", "There are no sessions with enough constituents trading to read breadth for this "
-            "market and date.", eyebrow="Nothing to read",
+            "Not enough data", "Too few members had prices in this period to read breadth from.", eyebrow="Nothing to read",
             action_label="Choose a later date or another market in the rail"), failed="not enough data")
         return
 
@@ -496,8 +499,8 @@ def main() -> None:
             fn()
         except Exception as exc:                              # noqa: BLE001 — one page, not the app
             usage.broken(name, exc)
-            render_empty_state(f"{name} could not be drawn", str(exc), eyebrow="Page error",
-                               action_label="Try Refresh data, or another market")
+            render_empty_state(f"{name} could not be drawn", "Something went wrong on this page. The other pages still work.",
+                               eyebrow="Page error", action_label="Choose Refresh data, or try another market")
 
     def _page_engine() -> None:
         with usage.drawing("Breadth Engine", market=a.universe.name):

@@ -34,9 +34,9 @@ from ui import charts
 from ui import format as fmt
 from ui.components import (
     render_chart_panel,
+    render_empty_state,
     render_hero_card,
     render_interpretation_card,
-    render_note,
     render_section_header,
     render_table_panel,
 )
@@ -63,7 +63,7 @@ def window_stats(view: pd.DataFrame) -> pd.DataFrame:
         if s.notna().sum() == 0:
             continue
         rows.append({"Series": label, "Last": s.iloc[-1], "High": s.max(), "High on": s.idxmax().date(),
-                     "Low": s.min(), "Low on": s.idxmin().date(), "Mean": s.mean(), "Sigma": s.std()})
+                     "Low": s.min(), "Low on": s.idxmin().date(), "Average": s.mean(), "Std dev": s.std()})
     return pd.DataFrame(rows)
 
 
@@ -81,7 +81,7 @@ def crossing_log(a, view: pd.DataFrame) -> pd.DataFrame:
             rows.append({"Date": d.date(), "Crossing": CROSSING_TEXT[key].removeprefix("Breadth ").capitalize(),
                          "Rel Breadth": a.panel.at[d, "Relative_Breadth"],
                          "Index": a.price.get(d, np.nan), "Index 1M later %": fmt.signed(fwd.get(d, np.nan)),
-                         "In record": "Yes" if counted[key].get(d, False) else "Repeat"})
+                         "Counted": "Yes" if counted[key].get(d, False) else "Repeat"})
     if not rows:
         return pd.DataFrame()
     return pd.DataFrame(rows).sort_values("Date", ascending=False).reset_index(drop=True)
@@ -93,8 +93,8 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
     # ── 1 · TRUST ─────────────────────────────────────────────────────────
     render_section_header(
         "The Read",
-        f"Where breadth stands on the Relative Breadth oscillator, whether that zone's own record in "
-        f"{a.universe.name} supports leaning on it, and the five readings behind it.",
+        f"Which zone Relative Breadth is in, what {a.index_name} did after sessions like that, and the five "
+        f"readings behind it.",
         icon="target", accent="accent",
     )
     render_hero_card(build_read(a))
@@ -102,39 +102,40 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
     # ── 2 · ANCHOR ────────────────────────────────────────────────────────
     render_section_header(
         "Breadth Oscillators",
-        f"Relative Breadth (the instrument) and Custom Breadth, with {a.index_name} on the second axis; "
-        f"below them the Relative A/D Ratio and the A/D ratio of each session. Green marks the oversold zone "
-        f"and its crossings.",
+        f"Top: Relative Breadth, which sets the zone, and the faster Custom Breadth, with {a.index_name} on the right; "
+        f"green marks the oversold zone and its crossings. Below: the Relative A/D Ratio, which is momentum, and the "
+        f"A/D ratio, advancers over decliners, of each session.",
         icon="activity",
     )
-    label = a.index_name if a.uses_index else "EW basket"
+    label = a.index_name if a.uses_index else "Basket"
     fig = charts.engine_stack(view, a.price, label, crossings(a.panel))
     render_chart_panel(
         fig, key="engine-stack",
         chip=(zone, ZONE_TONE[zone]),
         window=True,
         footer=f"{fmt.when(view.index[0])} — {fmt.when(view.index[-1])} · {len(view):,} sessions · "
-               f"zone lines fixed at {OVERSOLD:.2f} and {OVERBOUGHT:.2f}.",
+               f"zone lines fixed at {OVERSOLD:.2f} and {OVERBOUGHT:.2f}. In the bars, green is a positive "
+               f"Relative A/D Ratio, or more advancers than decliners.",
     )
 
     # ── 3 · STATE ─────────────────────────────────────────────────────────
     render_section_header(
         "Window Statistics",
-        "Each oscillator over the selected window, with the date each extreme was set.",
+        "Each line above over the same window, with the date each extreme was set.",
         icon="bar-chart", accent="cyan",
     )
     stats = window_stats(view)
     render_table_panel(
         stats, key="engine-stats", label_col="Series",
-        col_precision={"Last": 3, "High": 3, "Low": 3, "Mean": 3, "Sigma": 3},
+        col_precision={"Last": 3, "High": 3, "Low": 3, "Average": 3, "Std dev": 3},
         max_height=220,
     )
 
     # ── 4 · DETAIL ────────────────────────────────────────────────────────
     render_section_header(
         "The Reading",
-        "The read in words: where the oscillator is, which way it is moving and whether momentum "
-        "agrees — then what would change it, and what followed the last times that happened.",
+        "The read in words: where breadth is, which way it is moving and whether momentum agrees. Then what "
+        "would change it, and what followed the last times that happened.",
         icon="layers", accent="violet",
     )
     # The family's two-column rule sets each half to 50% less half a 1rem gap: a wider gap
@@ -158,17 +159,18 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
         "Crossing Log",
         "Every time Relative Breadth crossed a zone line in this window, newest first, with the index "
         "then and a month later. The chart marks oversold crossings; the log lists all four kinds. A repeat "
-        f"came within {COOLDOWN} sessions of the last one and is not counted again in the record.",
+        f"came within {COOLDOWN} sessions of the last one counted, so the record leaves it out.",
         icon="layers", accent="emerald",
     )
     log = crossing_log(a, view)
     if log.empty:
-        render_note(f"No zone-line crossings in this {tf} window. Widen the window on the panel above "
-                    f"to look further back.")
+        render_empty_state("No crossings", f"Relative Breadth crossed neither line in this {tf} window.",
+                           action_label="Choose a longer window on the chart above")
     else:
         render_table_panel(
-            log, key="engine-crossings", context=f"{tf} window · {len(log)} crossings",
+            log, key="engine-crossings", context=f"{a.universe.name} · {tf} · {len(log)} crossing{'s' * (len(log) != 1)}",
             label_col="Date", sign_color_cols={"Index 1M later %"},
             col_precision={"Rel Breadth": 3, "Index": 2},
             max_height=340,
+            footer="The index a month later is 21 sessions on; a dash is a crossing too recent to have one.",
         )

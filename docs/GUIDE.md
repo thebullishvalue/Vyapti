@@ -36,7 +36,7 @@ Each session, every constituent that traded is counted as advancing, declining o
 | Relative A/D Ratio | `(d + mean(SMA₂(d), SMA₃(d), SMA₅(d))) / 2`, d = daily change in A/D Ratio | Momentum confirmation (3-session average sign) |
 | A/D Line | Cumulative net advances | Longer trend: above or below its 50-session average. Read in the evidence rows and listed on the Data page; not drawn on the oscillator chart |
 
-**Direction** is *improving* when Custom Breadth is above Relative Breadth and *deteriorating* when below. A gap of at least 0.005 is needed to flip it, so a tiny crossing doesn't flicker the reading.
+**Direction** is *improving* when Custom Breadth is above Relative Breadth and *deteriorating* when below. A gap of more than 0.005 is needed to flip it, so a tiny crossing doesn't flicker the reading. Inside that gap the last direction stands, and the reading says the two lines are too close to change it.
 
 Colours: **green** = oversold (and positive momentum), **red** = negative momentum, **neutral slate** = overbought (it makes no claim), **cobalt** = Relative Breadth, **steel** = Custom Breadth.
 
@@ -45,7 +45,7 @@ Colours: **green** = oversold (and positive momentum), **red** = negative moment
 - **Zones:** every session in the history is grouped by its zone, and the index's return over the next 21 and 63 sessions is measured.
 - **Crossings:** measured from the day Relative Breadth crossed 0.42 or 0.50. A repeat crossing within 10 sessions isn't counted again; it still happened, so the reading tells it and the Crossing Log lists it, marked as a repeat.
 - **Sample size** is stated in *separate episodes*: zone stretches with fewer than 10 sessions between them count as one. Sessions inside one episode aren't independent evidence.
-- **Enough evidence:** a zone needs at least 5 episodes *and* at least 20 sessions with a month of follow-through; a crossing needs at least 8 past occurrences. Otherwise the page says "too few cases" and quotes no percentage. (A handful of sessions cannot carry one: 3 of 9 reads as "33%".)
+- **Enough evidence:** a zone needs at least 5 episodes *and* at least 20 sessions with a month of follow-through; a crossing needs at least 8 past occurrences with a month of follow-through. Otherwise the page says "too few cases" and quotes no percentage. (A handful of sessions cannot carry one: 3 of 9 reads as "33%".)
 - **Verdict** compares the one-month figures with all sessions in the same history. The average move *leans* once it differs by 0.5 points, and the hit rate once it differs by 3 points.
   - **Better / worse than normal:** both lean the same way, or one leans by a lot (1.5 points of average, or 15 points of hit rate) while the other doesn't lean.
   - **Mixed:** the two lean opposite ways, for example rising less often but by more. This is said, not averaged into "normal".

@@ -403,8 +403,8 @@ def render_window_control(key: str = "window") -> None:
 
     picked = st.segmented_control(
         "Window", options, key=wkey, label_visibility="collapsed", on_change=_sync,
-        help="Chart window. Applies to every plot on this page; the oscillators "
-             "and the record are always computed on the full history.",
+        help="How far back the page shows, here and in every panel whose heading names the window. "
+             "The readings and the record always use all the years chosen under Judge against.",
     )
     if picked != choice:            # the chosen segment clicked off, or a stale state: show the choice
         del st.session_state[wkey]

@@ -210,9 +210,9 @@ def verdict(zev: pd.DataFrame, zone: str, index_name: str, since: pd.Timestamp) 
             f"higher {row['Up_1M_%']:.0f}% of the time, with an average move of {row['Avg_1M_%']:+.1f}%. After any "
             f"session: higher {base['Up_1M_%']:.0f}% of the time, average {base['Avg_1M_%']:+.1f}%.")
     label = judge(row, base)
-    tail = {"FAVOURABLE": " The index has usually done better than normal from here.",
-            "UNFAVOURABLE": " The index has usually done worse than normal from here.",
-            "MIXED": " The record points both ways: how often the index rose and how far it moved disagree.",
-            "NORMAL": " The index has usually done about as well as normal from here."}[label]
+    tail = {"FAVOURABLE": " That is better than normal.",
+            "UNFAVOURABLE": " That is worse than normal.",
+            "MIXED": " The two disagree: how often it rose points one way, how far it moved the other.",
+            "NORMAL": " That is about normal."}[label]
     css = {"FAVOURABLE": "success", "UNFAVOURABLE": "danger"}.get(label, "neutral")
     return Verdict(label, css, core + tail)

@@ -17,7 +17,7 @@ from breadth import remote
 from breadth.bhavcopy import ACTION_MOVE
 from ui import format as fmt
 from ui import usage
-from ui.components import render_kpi_strip, render_note, render_section_header, render_table_panel
+from ui.components import render_interpretation_card, render_kpi_strip, render_section_header, render_table_panel
 
 COLUMNS = {"Advances": "Advances", "Declines": "Declines", "Unchanged": "Unchanged", "Coverage": "Coverage %",
            "AD_Ratio": "A/D Ratio", "Custom_Breadth": "Custom Breadth", "Relative_Breadth": "Relative Breadth",
@@ -54,12 +54,11 @@ def archive_home_note(state: dict) -> str:
     """Where NSE's archive is kept, so a slow first run after a restart is explained."""
     if not state.get("kept"):
         return ("NSE's archive is kept on this server's disk only, so a fresh server downloads it again. "
-                "Name a private repository under [storage] in the app's secrets to keep it there and "
-                "download only new sessions after a restart.")
+                "To keep it through a restart, name a private repository under [storage] in the app's secrets.")
     where = escape(f"{state['repo']}/{state['path']}")          # the note is HTML; these are the user's text
     if state.get("error"):
-        return (f"NSE's archive is kept in {where}, but the last exchange with it failed "
-                f"({escape(str(state['error']))}). This run used the server's own copy; the next run tries again.")
+        return (f"NSE's archive is kept in {where}, but it could not be reached or saved to last time. This "
+                f"run used the server's own copy; the next run tries again.")
     months = int(state.get("months") or 0)
     if not months:          # an empty repository: this run's sessions are on their way there in the background
         return (f"NSE's archive is kept in {where}, and this server's copy is being saved there for the first "
@@ -77,12 +76,12 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
     u, d = a.universe, a.data
     render_section_header(
         "Coverage",
-        f"What every reading in the app is based on. Constituents: {u.source}.",
+        f"What every reading in the app is based on. Members: {u.source}.",
         icon="database", accent="cyan",
     )
     if u.point_in_time:
-        first = {"label": "Traded", "value": f"{int(a.last['Total']):,}",
-                 "subtext": f"on {fmt.when(a.asof)} · {d.close.shape[1]:,} listed over the history",
+        first = {"label": "Counted", "value": f"{int(a.last['Total']):,}",
+                 "subtext": f"companies on {fmt.when(a.asof)} · {d.close.shape[1]:,} listed over the history",
                  "color_class": "neutral"}
     else:
         first = {"label": "Priced", "value": f"{d.close.shape[1]} of {len(u.tickers)}",
@@ -91,24 +90,28 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
         first,
         {"label": "Sessions", "value": f"{len(a.panel):,}",
          "subtext": f"since {fmt.when(a.panel.index[0])}", "color_class": "neutral"},
-        {"label": "Avg coverage", "value": f"{a.panel['Coverage'].mean():.0f}%",
-         "subtext": "share of the listed constituents trading each session", "color_class": "neutral"},
-        {"label": "Index", "value": (a.index_name if a.uses_index else "EW basket"),
-         "subtext": (d.benchmark_source or "the index level") if a.uses_index else "equal-weighted constituents",
+        {"label": "Average coverage", "value": f"{a.panel['Coverage'].mean():.0f}%",
+         "subtext": f"of the {u.units} listed on a session were counted in it", "color_class": "neutral"},
+        {"label": "Index", "value": (a.index_name if a.uses_index else "Basket"),
+         "subtext": (d.benchmark_source or "the index level") if a.uses_index else f"the average of the {u.units}, each weighted equally",
          "color_class": "accent"},
     ], max_cols=4, key="data-coverage")
+    said = []
     if u.loader == "nse_bhavcopy":
-        render_note(archive_home_note(remote.status()))
+        said.append(archive_home_note(remote.status()))
     if d.set_aside:
-        render_note(f"{d.set_aside:,} company-sessions moved more than {ACTION_MOVE:.0%} against the exchange's previous close "
-                    f"and are set aside as split, bonus or listing days: not counted, and not in any return.")
+        said.append(f"{d.set_aside:,} time{'s' * (d.set_aside != 1)} in this history a price moved more than {ACTION_MOVE:.0%} in one "
+                    f"session. Those are taken as split, bonus or listing days: not counted, and not in any return.")
     if d.missing:
-        render_note(f"No price data for {len(d.missing)} symbol(s): " + ", ".join(d.missing[:40])
-                    + (" …" if len(d.missing) > 40 else ""))
+        more = len(d.missing) - 40
+        said.append(f"No prices for {len(d.missing)} of the {u.units}: " + escape(", ".join(t.removesuffix(".NS") for t in d.missing[:40]))
+                    + (f" and {more} more" if more > 0 else "") + ".")
+    if said:
+        render_interpretation_card("How the prices were read", "<br><br>".join(said))
 
     render_section_header(
         "Daily Breadth",
-        "Every session in the window: the counts and every oscillator, newest first.",
+        "Every session in the window, newest first: how many rose and fell, and every reading taken from them.",
         icon="layers",
     )
     table = daily_table(view)
@@ -124,4 +127,5 @@ def render(a, view: pd.DataFrame, tf: str) -> None:
                        context=f"{u.name} · {tf} · {len(table):,} sessions · newest first",
                        col_precision={"A/D Ratio": 2, "Custom Breadth": 3, "Rel Breadth": 3},
                        sign_color_cols={"Rel A/D"}, max_height=560,
-                       footer="Every session and column of the window.", actions=_download)
+                       footer="The A/D line is counted from the window's first session, so it changes with the window; the other "
+                              "columns do not. The download holds the same sessions, unrounded.", actions=_download)

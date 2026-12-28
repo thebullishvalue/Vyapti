@@ -24,7 +24,7 @@ def test_normalize_constituent_table_variants():
 def test_india_fallback_flagged(monkeypatch):
     monkeypatch.setattr(uv.requests, "get", offline)
     u = uv.get_india_universe("NIFTY BANK")
-    assert u.is_fallback and u.tickers == uv.FALLBACK_TICKERS and "fallback" in u.source.lower()
+    assert u.is_fallback and u.tickers == uv.FALLBACK_TICKERS and "not the index's own" in u.source
     assert u.benchmark == "^NSEBANK"
 
 

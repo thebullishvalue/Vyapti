@@ -39,8 +39,8 @@ def notices_for(a, asof_requested: dt.date) -> list[dict]:
     out = []
     if a.universe.is_fallback:
         out.append({"kind": "warning", "title": "Substitute constituents",
-                    "body": f"The live {a.universe.name} list could not be fetched, so a built-in list of large "
-                            f"caps stands in. Every reading describes that list, not the index."})
+                    "body": f"The live {a.universe.name} list of members could not be read, so a built-in list "
+                            f"stands in. Every reading describes that list, not the index."})
     for title, body in a.data.notes:
         out.append({"kind": "info", "title": title, "body": body})
     if a.data.provisional and a.data.provisional[-1] == a.asof:
@@ -56,12 +56,12 @@ def notices_for(a, asof_requested: dt.date) -> list[dict]:
         out.append({"kind": "info", "title": f"Judged against {a.index_name}", "body": a.data.benchmark_note})
     if a.expects_index and not a.uses_index:
         out.append({"kind": "info", "title": "No index price",
-                    "body": f"No usable history came back for the {a.universe.name} index, so the record is "
+                    "body": f"No usable history was found for the {a.universe.name} index, so the record is "
                             f"measured on {a.index_name}."})
     if a.data.missing:
         out.append({"kind": "info", "title": f"{len(a.data.missing)} without prices",
-                    "body": f"{len(a.data.missing)} of {len(a.universe.tickers)} constituents returned no price "
-                            f"data and are not counted. The Data page lists them."})
+                    "body": f"{len(a.data.missing)} of {len(a.universe.tickers)} constituents have no prices "
+                            f"and are not counted. The Data page lists them."})
     for day, priced, usual in a.data.held_back:
         out.append({"kind": "info", "title": f"{when(day)} held back",
                     "body": f"Yahoo had prices for {priced:,} of the usual {usual:,} constituents on {when(day)}, "

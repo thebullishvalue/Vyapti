@@ -30,7 +30,7 @@ def test_oversold_no_turn():
     v = view(0.37, 0.35, rel=-0.2)
     t = text(narrative.reading(v, v, ZEV, [("OS_IN", 2)], "Stocks"))
     assert "below the 0.42 oversold line for 3 sessions" in t
-    assert "deteriorating, and daily momentum confirms it" in t
+    assert "so participation is **deteriorating**. Daily momentum agrees" in t
     assert "no sign of a turn yet" in t
     assert "breadth turned oversold (2 sessions ago)" in t
     w = narrative.watch(v, CEV, BASE, "IDX")
@@ -40,7 +40,8 @@ def test_oversold_no_turn():
 def test_overbought_common_note_and_fade():
     v = view(0.52, 0.51, rel=0.3)
     t = text(narrative.reading(v, v, ZEV, [], "Stocks"))
-    assert "overbought readings are common" in t and "may be slowing" in t and "starting to fade" in t
+    assert "overbought readings are common" in t and "starting to fade" in t
+    assert "does not agree: the 3-session average" in t
     assert narrative.watch(v, CEV, BASE, "IDX")[1].startswith("**The exit:** Relative Breadth falling 0.020")
 
 
@@ -50,7 +51,7 @@ def test_neutral_after_oversold_exit():
     assert "turned oversold (6 sessions ago), then climbed out of oversold (in the latest session)" in t
     assert "move out of oversold is holding" in t and "trend is **falling**" in t
     w = narrative.watch(v, CEV, BASE, "IDX")
-    assert "0.020 decline" in w[0] and "0.060 rise" in w[1]
+    assert "a fall of 0.020" in w[0] and "a rise of 0.060" in w[1]
 
 
 def test_percentile_wording():

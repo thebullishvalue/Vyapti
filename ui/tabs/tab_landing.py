@@ -22,10 +22,7 @@ import streamlit as st
 from breadth.indicators import FIB_PERIODS, OVERBOUGHT, OVERSOLD
 from breadth.study import EPISODE_GAP, HORIZONS
 from breadth.universe import COMMODITIES_META, CURRENCY_META, INDIA_INDEX_LIST, US_INDEX_LIST
-from config import TAGLINE
 from ui.components import _phrases, render_header, render_kpi_strip, render_section_header
-
-_fib = "/".join(str(p) for p in FIB_PERIODS)
 
 #: The three engines, in the order the argument runs: the oscillator makes the
 #: claim, its companions say which way it is moving, the record checks whether
@@ -33,11 +30,11 @@ _fib = "/".join(str(p) for p in FIB_PERIODS)
 _SYSTEM_PANELS = (
     ("BREADTH", "Claim · where it stands",
      "Counts every constituent that traded as advancing or declining, smooths the share of "
-     "advancers into Custom Breadth, then averages it with its own Fibonacci moving averages. "
+     "advancers into Custom Breadth, then averages it with its own moving averages. "
      "The result places the market in one of three zones. It is a reading of participation — "
-     "how many stocks are carrying the index — not of price.",
+     "how many members are rising — not of price.",
      (("Zones", f"Oversold < {OVERSOLD:.2f} · Overbought > {OVERBOUGHT:.2f}"),
-      ("Built from", f"Custom Breadth + {_fib}-session averages"),
+      ("Built from", f"Custom Breadth and its {FIB_PERIODS[0]} to {FIB_PERIODS[-1]}-session averages"),
       ("Reads", "Oversold · Neutral · Overbought"))),
     ("DIRECTION", "Confirmation · which way",
      "Custom Breadth above Relative Breadth means participation is improving; below, it is "
@@ -53,22 +50,21 @@ _SYSTEM_PANELS = (
      "history. Samples are counted in separate episodes, and nothing uses information from after "
      "its own date.",
      (("Horizons", " and ".join(f"{h} sessions" for h in HORIZONS.values())),
-      ("Unit", f"Episodes · gaps < {EPISODE_GAP} sessions merge"),
+      ("Unit", f"Episodes · under {EPISODE_GAP} sessions apart are one"),
       ("Baseline", "Any session, same history"))),
 )
 
 _OUTCOMES = (
     ("A breadth read",
-     "Where the market stands on the Relative Breadth oscillator, which way participation is "
-     "moving, and the five readings behind it on one card."),
+     "Which zone the market is in, which way participation is moving, and the five readings behind it on one card."),
     ("Its record",
      "What the index has done after this zone, and after each crossing of a zone line, against "
      "what it does after any session — with the number of separate episodes behind it."),
     ("Where it comes from",
-     "The same oscillator applied to every sector, week by week, so a broad move can be told "
+     "The same reading for every sector, week by week, so a broad move can be told "
      "from a narrow one."),
     ("The full record",
-     "Every daily count and oscillator value behind the read, ready to explore or export."),
+     "Every daily count and reading behind the read, ready to explore or export."),
 )
 
 
@@ -115,19 +111,19 @@ def render_landing_page() -> None:
 
     render_section_header(
         "Inputs & Scope",
-        f"What the oscillators can be pointed at, and how much history stands behind each read. {TAGLINE}.",
+        "What Vyāpti can read, and how much history stands behind each reading.",
         icon="database",
     )
     render_kpi_strip(
         [
             {"label": "Indian Market", "value": f"{len(INDIA_INDEX_LIST)} + all",
-             "subtext": "NIFTY broad, mid, small-cap and sector indexes, and the whole NSE main board read "
-                        "from the exchange's daily files, delisted companies included"},
+             "subtext": "NIFTY broad, mid, small-cap and sector indexes, a list of thirty ETFs, and the whole NSE "
+                        "main board, delisted companies included"},
             {"label": "US Indexes", "value": str(len(US_INDEX_LIST)),
              "subtext": "S&P 500, Dow Jones and NASDAQ 100, constituents and sectors from Wikipedia"},
             {"label": "Futures & Currencies", "value": f"{len(COMMODITIES_META)} · {len(CURRENCY_META)}",
              "subtext": "Commodity futures in six groups; currencies all measured against the US dollar"},
-            {"label": "Record", "value": "3–10y",
+            {"label": "Record", "value": "3 to 10 years",
              "subtext": "Daily prices from Yahoo Finance and NSE. Each reading uses only what was known on "
                         "its own date"},
         ],

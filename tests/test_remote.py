@@ -192,7 +192,7 @@ def test_the_data_page_says_where_the_archive_is_kept_in_ist_and_in_months(gh, t
     utc = pd.Timestamp("2026-12-14 14:11", tz="UTC")
     assert "last saved 14 Dec 19:41 IST" in archive_home_note({**base, "months": 3, "saved_at": utc})
     bad = archive_home_note({**base, "months": 3, "error": "GitHub said <b>403</b>"})
-    assert "&lt;b&gt;403&lt;/b&gt;" in bad and "<b>" not in bad
+    assert "could not be reached" in bad and "403" not in bad          # GitHub's own words are in the log
 
 
 def test_two_saves_of_one_month_in_turn_keep_the_longer(gh, tmp_path, monkeypatch):

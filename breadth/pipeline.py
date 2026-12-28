@@ -173,8 +173,9 @@ def load_data(universe: Universe, start_date, end_date, progress=None, download=
         if data.benchmark_ticker:
             data.benchmark_source = f"Yahoo Finance · {data.benchmark_ticker}"
         if why:
-            data.notes = [("Read from Yahoo", f"NSE's archive could not be read ({why}), so prices come from Yahoo "
-                                              f"Finance this time.")]
+            data.notes = [("Read from Yahoo", "NSE's archive could not be read, so prices come from Yahoo Finance "
+                                              "this time.")]
+            console.event("source", "failed", "NSE archive", why=why, instead="Yahoo Finance")
         return data
     from_day = start_date - datetime.timedelta(days=WARMUP_CALENDAR_DAYS)
     stage = (lambda name: (lambda done, total, fetched: progress(name, done, total, fetched))) if progress \
