@@ -490,7 +490,7 @@ def main() -> None:
             target=f"{a.universe.name} · {a.zone.title()}", price=float(a.price.iloc[-1]), change_pct=change,
             status_label=status_label,
             status_tone={"pos": "success", "warn": "warning", "neg": "danger"}.get(status_tone, status_tone),
-            meta_items=meta,
+            meta_items=meta, band={"Rel Breadth": "Breadth"},
         )
         render_notice_rail(notices)
 
