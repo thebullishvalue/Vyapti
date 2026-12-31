@@ -350,4 +350,5 @@ def test_slate_is_the_default_and_an_old_kept_paper_does_not_hide_it():
 
 def test_an_empty_calendar_square_has_no_ring():
     """The days outside the month were each drawn in a blue box: only a cell that is a day has a label."""
-    assert '[role="gridcell"][aria-label]::after { border-color' in CSS and '[role="gridcell"]::after { border-color' not in CSS
+    assert '[role="gridcell"][aria-label]::after { border-color' in CSS
+    assert '[role="gridcell"]::after { border-color' not in CSS
